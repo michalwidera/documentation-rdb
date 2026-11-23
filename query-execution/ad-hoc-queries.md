@@ -70,6 +70,8 @@ The right-hand side must have the variable's type. A refusal preserves active va
 
 A plan built from the start of system operation numbers records from the logical origin computed by the compiler. A query attached after the zero step has no such history - its base corresponds to **the first due slot in which the runtime processed it**, rather than slot zero of the plan. Import is atomic: the compiled tree and its stream instances are published under a common lock, and the execution loop rebuilds the timeline without rewinding, even when the new query introduces a new rate.
 
+A new interval can shorten the [timeline horizon](query-tree-traversal-algorithm.md#timeline-horizon). Before import, the engine checks the common time base and compares the new horizon to the current time with a margin of one slot of the previous fastest stream. If that time is beyond the new horizon, the request is refused and the running plan continues. Before the timeline has been built, only the representability of the time base is checked.
+
 The model can accept commands before the zero step, for example with the `--xqrywait` (`-x`) gate. A file source attached in that window belongs to the epoch's initial plan: the zero step assigns its compiler-computed base and prepares its first record, just as for sources from the plan file. `DEVICE` sources have no zero-step read; their first record is read in a due slot. During the zero step itself, the common lock blocks import until initialization finishes. `it_hash_string-adhoc-zero-step` checks attaching a source before that step.
 
 > **_NOTE:_** This behavior is covered by the `issue227_join_alignment` test (the `adhoc-origin` case).

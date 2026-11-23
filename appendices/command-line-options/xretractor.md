@@ -152,6 +152,7 @@ Available options:
   -p [ --transparent ]   make dot background transparent
   -w [ --diagram ] arg   create diagram output
   -z [ --shmbudget ]     show shared memory budget of the compiled plan
+  -H [ --horizon ]       show the time horizon of the compiled plan
   -g [ --config ] arg    config file (TOML); overrides search
 ```
 
@@ -176,6 +177,7 @@ In this mode, options for creating diagrams and diagnostic dumps, described in m
 | `transparent` | Generates the graph with a transparent background. |
 | `diagram` | Generates marble diagrams. Argument `type[:cycle_count]`: `0` disables the time grid and `1` enables it; the positive integer cycle count defaults to `1`. The entire argument must be a valid integer or pair of integers; an invalid type, an empty part after the colon, or a nonpositive cycle count is an argument error. An empty plan and a cycle count that would overflow the grid are also rejected. |
 | `shmbudget` | Reports the fixed IPC reservation, capacity, and free space of the `shm_open` filesystem (usually `/dev/shm`), plus the cost of one client queue for each plan interval. This lets an operator estimate the number of concurrent subscriptions before starting a server. |
+| `horizon` | `-H` appends the horizon in seconds, a human-readable duration, and the fastest stream's name and interval to stdout. With `-r` it prints the horizon without the plan listing. Combinations with `-d`, `-m`, and `-w` are refused. An unrepresentable common time base gives an error. |
 | `config` | Selects an explicit TOML file in `-c` mode as well; retention and history budget settings apply during compilation. |
 
 ---
@@ -198,6 +200,7 @@ The absence of discovered files is a **valid state** - the program starts with d
 | `ipc.queue_buffer_seconds` | `10` | IPC queue depth expressed in seconds of stream. Capacity is `seconds / interval` rounded up to an integer, with a minimum of `ipc.min_queue_elements`. |
 | `ipc.min_queue_elements` | `100` | Lower bound on queue capacity, independent of the stream interval. |
 | `ipc.client_response_max_fails` | `300` | Multiplier for the `xqry` response time budget. A monotonic-clock deadline is set to this value times the polling interval (10 ms) and covers both waiting for space in the command queue and waiting for the response. |
+| `timing.horizon` | `"stop"` | At the horizon, `"stop"` ends the process with an error and `"restart"` starts a new plan epoch. Other values restore `"stop"` with a warning. See [Timeline horizon](../../query-execution/query-tree-traversal-algorithm.md#timeline-horizon). |
 | `timing.server_startup_wait_s` | `30` | Maximum time `xqry --wait-server` waits for server readiness. |
 | `timing.server_startup_poll_ms` | `100` | Polling interval while waiting for the server to start. |
 | `timing.query_no_data_timeout_ms` | `10000` | No-data timeout after which the `xqry` client considers the server dead. |

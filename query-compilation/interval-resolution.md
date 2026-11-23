@@ -101,17 +101,13 @@ If `c = a # b`, the `&` operator determines the interval of component `a` from t
 
 The domain follows from positive intervals: the interleave has a higher rate than either component. For the `%` operator, the roles of `a` and `b` are exchanged.
 
-The implementation generally uses the absolute-value formula:
-
-\\[\Delta_a = \frac{\Delta_c \cdot \Delta_b}{\left|\Delta_c - \Delta_b\right|}\\]
-
-The compiler refuses equal intervals and a result faster than the source, that is, `Delta_a < Delta_c`. It can also accept an argument outside the domain of interleave inversion. For example, for `Delta_c = 3/2` and `Delta_b = 1` it computes `Delta_a = 3`, but interleaving intervals `3` and `1` gives an interval of `3/4`, not `3/2`. The absolute value therefore does not make this formula an inverse of `#` outside the stated domain.
+The compiler uses this formula within its stated domain. For `Delta_c = 3/2` and an argument of `1`, it refuses deinterleave because the component interval would be shorter than the interleave interval.
 
 ## Interval validation
 
-A `DECLARE` source interval must be positive. The compiler also checks this for a plan constructed without the parser. Interval arguments to `&`, `%` and `-` are checked during compilation; for deinterleave `&` and `%`, an argument equal to the source interval is also refused before division by zero in the formula above. This includes a source interval computed from another expression. In Python, this refusal gives `CompileError`, after which the plan can be corrected and compilation retried.
+A `DECLARE` source interval must be positive. The compiler also checks this for a plan constructed without the parser. Interval arguments to `&`, `%` and `-` are checked during compilation; for deinterleave `&` and `%`, the argument must be strictly greater than the source interval. This includes a source interval computed from another expression. In Python, this refusal gives `CompileError`, after which the plan can be corrected and compilation retried.
 
-Operator arithmetic uses wider integers and checks whether the result fits the interval representation. An out-of-range result is a plan refusal. An internal zero denoting an unresolved node, and a directive's zero interval, do not authorize a source with a zero step. After compilation completes, stream intervals are positive; runtime relies on this invariant instead of repeating the same checks for every record. `ut_compiler` regressions cover nonpositive intervals, equal-interval deinterleave and recompilation of a valid plan containing directives.
+Operator arithmetic uses wider integers and checks whether the result fits the interval representation. An out-of-range result is a plan refusal. An internal zero denoting an unresolved node, and a directive's zero interval, do not authorize a source with a zero step. After compilation completes, stream intervals are positive; runtime relies on this invariant instead of repeating the same checks for every record. `ut_compiler` regressions cover nonpositive intervals, deinterleave with an argument equal to or shorter than the source interval and recompilation of a valid plan containing directives.
 
 ## Why iteration?
 

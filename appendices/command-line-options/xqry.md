@@ -23,6 +23,8 @@ Allowed options:
   -d [ --dir ]                   list of queries
   -v [ --vars ]                  list plan variables (VAR) with their current
                                  values
+  -H [ --horizon ]               show the time left to the time horizon of the plan
+                                 and the stream that sets it
   -y [ --yaml ]                  yaml output format for --dir, --detail, --vars
                                  and --bus
   -j [ --jsonl ]                 versioned JSON Lines API output
@@ -52,7 +54,7 @@ xqry --server measurements --select temperature
 xqry --server measurements --kill
 ```
 
-Without this option, the client reads the bus in the current namespace: the default `xrdbbus_v7`, or `xrdbbus_v7_<namespace>` when `RDB_NAMESPACE` is set. When exactly one instance is live, it is selected automatically. With several instances, `--select` and `--detail` are routed to the owner of the named stream. Instance-wide commands (`--hello`, `--dir`, `--vars`, `--kill`, and `--reset`) are ambiguous and require `--server`. The combined `--bus` listing described below does not change this routing.
+Without this option, the client reads the bus in the current namespace: the default `xrdbbus_v7`, or `xrdbbus_v7_<namespace>` when `RDB_NAMESPACE` is set. When exactly one instance is live, it is selected automatically. With several instances, `--select` and `--detail` are routed to the owner of the named stream. Instance-wide commands (`--hello`, `--dir`, `--vars`, `--horizon`, `--kill`, and `--reset`) are ambiguous and require `--server`. The combined `--bus` listing described below does not change this routing.
 
 Ad hoc routing examines sources in `FROM`, or the stream in `ON` for a `RULE`. They must all belong to one server. A `DECLARE` has no addressee, so with several instances it also requires `--server`. A misspelled name and a query crossing server boundaries are rejected before a command is sent.
 
@@ -160,6 +162,12 @@ A plan without VAR prints only the table header and separator; an idle instance 
 
 This command only reads; `xqry` has no direct variable assignment. Updates are requested by a `DO SET` rule, including one attached ad hoc. An accepted `--reset` restores declaration values. See [VAR and DO SET](../../query-language-construction/var-command.md) for details. Coverage: `it_var_xqry-run`.
 
+## Plan horizon: `--horizon`
+
+`xqry --server measurements --horizon` (short form `-H`) queries the [timeline horizon](../../query-execution/query-tree-traversal-algorithm.md#timeline-horizon). The report gives `remaining` in whole seconds, with days, hours, and minutes where needed. `horizon` and `time` are the limit and current logical time in seconds, and `stream` gives the fastest stream's name and interval. At the `--xqrywait` startup gate before the timeline is built, the report gives time `0`. An idle instance returns `no active plan` with code `0`.
+
+Use `--server` when several instances are running. The report is plain text. Combining it with `--jsonl` exits with code `22`.
+
 ## Receiving data
 
 | Option | Meaning |
@@ -259,7 +267,7 @@ Mutating commands, `--bus`, YAML, other output formats, `--null`, and `--wait-se
 
 ## One command at a time
 
-`--select`, `--detail`, `--adhoc`, `--reset`, `--dir`, `--vars`, `--bus`, and `--hello` are distinct commands; passing several at once exits with code `22`. `--kill` can deliberately be combined with `--select -m N` or with `--adhoc` to stop the server after the operation.
+`--select`, `--detail`, `--adhoc`, `--reset`, `--dir`, `--vars`, `--horizon`, `--bus`, and `--hello` are distinct commands; passing several at once exits with code `22`. `--kill` can deliberately be combined with `--select -m N` or with `--adhoc` to stop the server after the operation.
 
 ## Waiting for a server
 

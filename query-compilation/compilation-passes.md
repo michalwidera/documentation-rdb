@@ -105,6 +105,8 @@ Recognizes matched shifts of interleave arguments. When `i·ΔA=k·ΔB`, it rewr
 
 A shift moves silence into the logical origin rather than inserting prefix records. Equality of the physical shifts makes both sides of the rule carry the same emitted sequence and the same logical origin. **The tails are not equal**: the factored side reads content directly from the interleave, so it is ready no later - and usually earlier - than the side that reads components after their own shift. The rule is therefore a latency optimization, not a neutral rewrite; for the scope of theorem R1 and a counterexample see [Formal foundations and proofs](../mathematical-foundations/formal-foundations-and-proofs.md).
 
+The compiler skips this pass across any plan that declares a `VAR`. A shorter tail changes the emission slot, so a `?VAR` expression may read a different value committed at the end of the preceding slot. The slot in which a `DO SET` rule runs may also change. The guard applies even when the plan file contains no `DO SET`, since a rule can be attached ad hoc. `it_issue626_r1_var_guard` covers plans with and without `VAR`.
+
 #### deduplicateSubstrats
 
 An optimization: if two queries use the same intermediate operation (e.g. `core0#core1`), this stage points the second query at the substrate created by the first. It avoids duplicate computation - see the example in [Substrates](substrates.md).
@@ -157,7 +159,9 @@ At this stage the compiler rejects user-written `A[0]`, `A.field`, `A[_]`, `A.*`
 
 Computes `query::logicalOrigin`, the index of the first record that **exists at all**. The difference from the tail is qualitative: the tail says "not yet", the origin says "this record has no definition". The origin originates from the `@(k,L)` window stamped by the interval end - its early records would reach before the start of the source - from a history aggregate, which adds `W-1`, and from the shift `>N`, whose record `n` carries record `n-N`. Every other operator merely propagates the origin, through the same index mapping it reads with.
 
-For `@` and `>N` the form is closed; for `+`, `#`, `-`, `Theta` and `~Theta` the pass **searches** for the smallest index reaching the component threshold, by bisection over a non-decreasing mapping. The plan listing shows `origin=`.
+For `@`, record windows, and `>N` the form is closed; for `+`, `#`, `-`, `Theta` and `~Theta` the pass **searches** for the smallest index reaching the component threshold, by bisection over a non-decreasing mapping. The plan listing shows `origin=`.
+
+Interleave uses the same exact position count here as in the `Hash` read map. For AGSE, time shifts, and record windows, a result above `INT_MAX` rejects the plan with the stream name, origin in slots, and limit.
 
 #### computeStartupLatency
 
@@ -178,7 +182,7 @@ W_{\\#}
 
 This is the maximum availability requirement over one full phase period. The number of operations after obtaining \\(p/q\\) is independent of \\(L\\). [Formal foundations and proofs](../mathematical-foundations/formal-foundations-and-proofs.md) gives the derivation.
 
-Both terms and the result are computed in `int64`. For positive \\(p,q\\) and nonnegative \\(W_A,W_B\\) within `int` range, the numerators fit this type. If the result exceeds `std::numeric_limits<int>::max()`, `computeStartupLatency()` rejects the plan before storing `query::startupLatency`, identifying the stream, required slot count, and limit.
+Both terms are computed in `__int128` and returned as `int64`, with saturation at `INT64_MAX`. A shared check in `computeStartupLatency()` rejects a tail above `INT_MAX` for any operator before storing `query::startupLatency`. The diagnostic gives the stream, computed tail, and limit.
 
 The `ut_soperations` regressions compare the formula with an independent scan of the availability condition in `__int128`. They cover coprime \\(p,q\le30\\), three interval scales, and tails from 0 to 5, as well as large phase periods. `xSOperations.hash_startup_latency_handles_the_int_range_edge` checks argument range edges and a result outside `int` range. `ut_proofOracle` checks the connection to Lean tables, and `ut_h10aGate` guards the operator formula in compositions.
 
@@ -187,6 +191,8 @@ The `ut_soperations` regressions compare the formula with an independent scan of
 Computes required buffer capacities from the distance between the producer's head and the index read by a consumer. For a `>N` shift, the backward distance is `W_out-W_src+N`, so the base capacity is `W_out-W_src+N+1`. If the source is a declaration, two look-ahead records are added: the record armed when storage is opened and the zero prefetch. The result is clamped to at least one record. History capacity is an execution requirement, not a result prefix.
 
 A record-history aggregate requires at least W consecutive records of its named source. Capacity also accounts for logical origin, tail, and interval differences like every other history read; it is not selected as a local `W` alone.
+
+Interval scaling for `#`, `&`, `%`, `+`, and `-` uses exact integer arithmetic, rounding down or up as each formula requires. A capacity above `INT_MAX` rejects the plan. The diagnostic identifies the source, consumer, and required record count before the compiler checks the memory budget.
 
 #### validateConstraints
 

@@ -45,7 +45,7 @@ The `getAvailableTimeIntervals()` method extracts the unique `rInterval` values 
 
 ## The minimal time grid: TimeLine / CRSMath
 
-`TimeLine` (`src/retractor/lib/CRSMath.cpp`) manages rational time intervals. The constructor reduces the set of intervals - removing multiples and keeping only the coprime ones:
+`TimeLine` (`src/retractor/lib/CRSMath.cpp`) manages rational time intervals. The constructor reduces the set of intervals - removing multiples and keeping those that provide distinct deadlines:
 
 ```
 Input: {1/2, 1, 4}  →  Output: {1/2}
@@ -55,7 +55,7 @@ Input: {1/2, 1/3}  →  Output: {1/2, 1/3}
 (neither is a multiple of the other)
 ```
 
-`getNextTimeSlot()` determines the next slot as `min(delta × counter[delta])` over all deltas. The diagram below illustrates the slots for deltas `{1/2, 1/3}` and the active queries in each of them (Fig. 44):
+From the retained intervals it computes a common tick as the GCD of the numerators divided by the LCM of the denominators. It represents each interval as an integer number of these ticks. `getNextTimeSlot()` uses the interval counters to choose the earliest deadline and returns the logical time as a fraction with an `int64` numerator and denominator. The diagram below illustrates the slots for deltas `{1/2, 1/3}` and the active queries in each of them (Fig. 44):
 
 ```mermaid
 %% pdf-width: 100%
@@ -77,7 +77,15 @@ timeline
 
 _Fig. 44. The minimal time grid for deltas {1/2, 1/3}_
 
-The check `isThisDeltaAwaitCurrentTimeSlot(inDelta)` returns `true` when `ctSlot_ / inDelta` has a denominator equal to 1 (the slot is an integer multiple of the query's delta).
+`isThisDeltaAwaitCurrentTimeSlot(inDelta)` uses an exact divisibility test. It returns `true` when the current time is an integer multiple of the query interval.
+
+### Timeline horizon
+
+The horizon is the last permitted logical time of the plan. It is at most `INT_MAX × Δ_min`, where `Δ_min` is the shortest interval across the full plan, including substrates. For `1/48000` s this is about 12 hours and 26 minutes of logical time. The horizon can fall earlier if more ticks of the common time base, the numerator of the rational time value, or the deadline in milliseconds would exceed `int64` range. If the common time base is unrepresentable, execution stops with a timeline error.
+
+Before starting a plan, check its horizon with `xretractor -c --horizon plan.rql`. While it is running, `xqry --horizon` gives the remaining time, horizon, current logical position, and stream with the shortest interval. With `--no-clock`, the report still uses the logical time of the data. See [xqry](../appendices/command-line-options/xqry.md#plan-horizon---horizon).
+
+When the next slot would fall past the horizon, the default `timing.horizon = "stop"` exits with code `1` and logs the stream and the limit. If the system service successfully clears its plan file, it comes back without an active plan. With `timing.horizon = "restart"`, the engine starts a new epoch from the plan text accepted at the start of the current epoch. The timeline returns to zero, file sources reopen from the beginning, variables are initialized again, and ad hoc statements and old subscriptions expire as they do on reset. If the timeline cannot produce even the first slot, execution ends with an error in either mode. See [xretractor configuration](../appendices/command-line-options/xretractor.md#configuration-file-toml).
 
 ***
 

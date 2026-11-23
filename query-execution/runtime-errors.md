@@ -35,6 +35,10 @@ After SIGABRT or an OOM kill, the process does not perform ordinary cleanup. The
 
 An empty service plan and a `no active plan` response are valid idle states. A plan containing only directives can instead reach execution and report `plan holds no streams - only directives`; add an actual stream. See [Multiple instances and the bus](../data-processing-system-architecture/multiple-instances-and-bus.md) for naming and locking rules.
 
+## Plan time horizon
+
+The `time horizon of the plan reached` diagnostic gives the next slot, limit, and stream with the shortest interval. In `stop` mode the engine exits with code `1`. In `restart` mode, watch for new epoch log entries and renew subscriptions. The messages `the plan intervals have no common time base` or `more than int64 steps of the common time base` require a change to the set of intervals. Use `xretractor -c --horizon plan.rql` to check in advance. [Timeline horizon](query-tree-traversal-algorithm.md#timeline-horizon).
+
 ## Sources, storage directory, and descriptors
 
 | Diagnostic fragment | Scenario and effect | Recommended action |

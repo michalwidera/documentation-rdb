@@ -138,6 +138,8 @@ For example, two `to_string` fields of width `40000` are individually valid, but
 
 `has a startup latency of ... slots; the limit is 2147483647` means that the plan's computed tail exceeds its representable range, including for interleave `#`. It is not a compilation timeout or a `DEVICE` read deadline. Reduce windows or shifts and check the source-interval relationships; individual operators fitting their limits is insufficient.
 
+`needs a history of ... records for stream '...'; the limit is 2147483647` gives the required capacity and the consumer that reads that far back. Adjust the intervals or shorten the read range. Raising the MiB budget leaves the record-count limit in effect.
+
 The logical origin calculated for a compound plan must fit in `int`. Two consecutive AGSE windows `@(1,65536)` over a single-field source exceed the limit of `2147483647` slots. The diagnostic contains `has a logical origin of ... slots; the limit is ...`. The correction reduces both window widths:
 
 **Incorrect (complete plan):**
@@ -176,6 +178,8 @@ A missing stream in `FROM`, a missing field in a schema, and an out-of-range ind
 | `contributes no contiguous block of fields` | `SELECT aux[_] STREAM result FROM src` | `SELECT aux[_] STREAM result FROM aux` |
 
 The field list does not retrieve arbitrary other streams from the plan. It reads the input record determined by `FROM`. To use fields from two sources together, construct the appropriate expression in `FROM`, such as a stream sum, and refer to its fields.
+
+The message `compiler::expandIndexWildcards: '[_]' source of query '...' has no fields` reports a violated compiler invariant. The parser already refuses a zero-width window `@(k,0)`, including a width supplied through `LET`.
 
 An ordinary `SELECT` may refer to a producer defined later in the file if the entire plan is acyclic. Reordering declarations alone does not fix a typo or a cycle. Different ordering rules apply to `LET`, `VAR`, and attaching a `RULE`: their declarations or target must already be known to the parser.
 
@@ -244,14 +248,14 @@ SELECT * STREAM result FROM scalar#aux
 
 ### Invalid De-interleave or Unrepresentable Computed Interval
 
-The `&` and `%` operators refuse an argument equal to the source interval: the result-interval formula would have a zero denominator. `You cannot make faster div from slower source` or `You cannot make faster mod from slower source` means that the computed result would be faster than the source. Check the complete de-interleave formula, as well as whether the argument is positive.
+The argument to `&` or `%` is the interval of the other interleave component and must exceed the source interval. Equal intervals give a zero denominator. A shorter argument also causes refusal because the interleave has a higher rate than either component. The examples use a source `src` with a `1` s interval.
 
 | Diagnostic fragment | Incorrect | Correct |
 | --- | --- | --- |
 | `'&' argument equal to the source interval` | `SELECT * STREAM result FROM src&1` | `SELECT * STREAM result FROM src&2` |
 | `'%' argument equal to the source interval` | `SELECT * STREAM result FROM src%1` | `SELECT * STREAM result FROM src%2` |
-| `You cannot make faster div from slower source` | `SELECT * STREAM result FROM src&1/4` | `SELECT * STREAM result FROM src&2` |
-| `You cannot make faster mod from slower source` | `SELECT * STREAM result FROM src%1/4` | `SELECT * STREAM result FROM src%2` |
+| `'&' argument shorter than the source interval` | `SELECT * STREAM result FROM src&3/4` | `SELECT * STREAM result FROM src&2` |
+| `'%' argument shorter than the source interval` | `SELECT * STREAM result FROM src%3/4` | `SELECT * STREAM result FROM src%2` |
 
 `Stream interval out of representable range - simplify the plan or use coarser intervals` concerns an interval **computed by the compiler**. Each argument may be valid individually while the result does not fit the rational representation. Refused example (complete plan):
 
@@ -744,6 +748,7 @@ The same parser and compiler checks apply to `xqry -a` and `xqry --reset` reques
 | `stream '...' already exists in this instance` | An ad hoc request tries to redeclare an existing stream using `DECLARE`. Change the name or reload the complete plan. |
 | `AdHoc RULE supports DO DUMP and DO SET only` | `DO SYSTEM` is not allowed in an ad hoc rule. |
 | `keeps only ... record(s) in memory, but a dump range ... needs ...` | The new rule needs more history than the running stream's ring holds. Shorten the range or reload the plan with sufficient capacity. |
+| `Rejected: the time horizon of the plan with this query is ...` | The new horizon is too close to the current logical time or has already passed. Choose an interval that fits the remaining time or begin a new epoch with a complete plan. |
 | `engine error: ...` | An engine invariant violation was reported through `error.response`; preserve the diagnostics for a defect report. |
 
 For a validation refusal, the reset client adds `xqry: plan reload refused at reset-commit: ...`. Refusals at `reset-begin` and `reset-chunk` concern starting or transferring the plan, before the parser receives the complete text. By default, a plan submitted through reset cannot contain `DO SYSTEM`; the diagnostic names the rule and the `service.unrestricted` setting. See [Runtime Errors](../query-execution/runtime-errors.md#command-reset-and-ad-hoc-import-refusals) for that option's rules and transfer diagnostics.
@@ -766,10 +771,10 @@ The catalogue is based on checks in the current implementation, rather than gram
 | --- | --- |
 | [RQL.g4](https://github.com/michalwidera/retractordb/blob/39b59c698992c35bbafb0c8525b7c8cedd181ac6/src/retractor/lib/RQL.g4) | Statement structure, clause order, and the distinction between scalar, logical, and stream expressions. |
 | [RQLParser.cpp](https://github.com/michalwidera/retractordb/blob/39b59c698992c35bbafb0c8525b7c8cedd181ac6/src/retractor/lib/RQLParser.cpp) | Error positions, numbers and dimensions, source options, `LET`/`VAR`, rule attachment, directives, and retention forms. |
-| [compiler.cpp](https://github.com/michalwidera/retractordb/blob/39b59c698992c35bbafb0c8525b7c8cedd181ac6/src/retractor/lib/compiler.cpp) | References, dependencies, operators, generators, windows, functions, assignments, and history resources. |
+| [compiler.cpp](https://github.com/michalwidera/retractordb/blob/7e5659f4c070b39f1c1a711217fb98548ca60cf4/src/retractor/lib/compiler.cpp) | References, dependencies, operators, generators, windows, functions, assignments, and history resources. |
 | [expressionShape.cpp](https://github.com/michalwidera/retractordb/blob/39b59c698992c35bbafb0c8525b7c8cedd181ac6/src/retractor/lib/expressionShape.cpp) | Rejections of unsupported combinations of an operator or function with an argument type. |
-| [launcher.cpp](https://github.com/michalwidera/retractordb/blob/39b59c698992c35bbafb0c8525b7c8cedd181ac6/src/retractor/launcher.cpp) | The `Parse result:` and `Check result:` channels, the plan rejection code, and termination of `-c` mode. |
-| [executorsmAdHoc.cpp](https://github.com/michalwidera/retractordb/blob/39b59c698992c35bbafb0c8525b7c8cedd181ac6/src/retractor/lib/executorsmAdHoc.cpp), [executorsmPlanReload.cpp](https://github.com/michalwidera/retractordb/blob/39b59c698992c35bbafb0c8525b7c8cedd181ac6/src/retractor/lib/executorsmPlanReload.cpp) | Ad hoc and reset refusal prefixes and restrictions; validation before changing the running plan. |
-| [test_compiler.cpp](https://github.com/michalwidera/retractordb/blob/39b59c698992c35bbafb0c8525b7c8cedd181ac6/test/UnitTest/test_compiler.cpp) | Rejection cases and valid control variants for the parser and compiler. |
+| [launcher.cpp](https://github.com/michalwidera/retractordb/blob/7e5659f4c070b39f1c1a711217fb98548ca60cf4/src/retractor/launcher.cpp) | The `Parse result:` and `Check result:` channels, the plan rejection code, and termination of `-c` mode. |
+| [executorsmAdHoc.cpp](https://github.com/michalwidera/retractordb/blob/7e5659f4c070b39f1c1a711217fb98548ca60cf4/src/retractor/lib/executorsmAdHoc.cpp), [executorsmPlanReload.cpp](https://github.com/michalwidera/retractordb/blob/7e5659f4c070b39f1c1a711217fb98548ca60cf4/src/retractor/lib/executorsmPlanReload.cpp) | Ad hoc and reset refusal prefixes and restrictions; validation before changing the running plan. |
+| [test_compiler.cpp](https://github.com/michalwidera/retractordb/blob/7e5659f4c070b39f1c1a711217fb98548ca60cf4/test/UnitTest/test_compiler.cpp) | Rejection cases and valid control variants for the parser and compiler. |
 
-The links pin the code revision used to prepare this chapter. Diagnostics about internally malformed tokens and violated invariants have no "incorrect/correct RQL" pair: they require a bug report. If the syntax is valid but the plan differs from expectations, use the [compilation debugging tools](../query-compilation/compilation-debugging.md); for the order of checks, see [Compilation Passes](../query-compilation/compilation-passes.md).
+The links identify the code revisions used to check the catalog. Diagnostics about internally malformed tokens and violated invariants have no "incorrect/correct RQL" pair: they require a bug report. If the syntax is valid but the plan differs from expectations, use the [compilation debugging tools](../query-compilation/compilation-debugging.md); for the order of checks, see [Compilation Passes](../query-compilation/compilation-passes.md).

@@ -11,6 +11,8 @@ Neither is a prefix of zeros or of all-null records. The boundary principle stat
 
 The logical index is the currency of every mapping between streams. A stream with a non-zero \\(O_S\\) has no earlier records, so its physical record 0 carries logical index \\(O_S\\); the conversion to a buffer offset is performed solely by `dataModel::fetchForward()`.
 
+The read maps for interleave, deinterleave, difference, and sum compute indices without floating-point rounding, using `__int128` intermediates. The read layer keeps the wider source index. If it points outside the records available in the epoch and the stream's retained history, the engine treats the record as unavailable.
+
 ## Operator audit
 
 In the table, "own tail" is the delay required by the operator beyond producer availability. Producer tails are converted to result slots beforehand.
@@ -69,7 +71,7 @@ W_{\\#}
 
 The first term is the largest requirement in phases selecting A, the second in phases selecting B. Each accounts for both the component's tail and its phase. For \\(W_A=W_B=0\\), the result is \\(\lceil(L-1)/p\rceil\\).
 
-`HashStartupLatency()` in `SOperations.hpp` computes this form for every period. The Lean theorem `exactInterleaveTail_closed` states equality of the closed form and the maximum, while `exactInterleaveTail_exact` states minimality of that maximum. [Formal foundations and proofs](formal-foundations-and-proofs.md#connecting-proofs-to-the-implementation) presents the derivation and the limits of the connection to the implementation. An `int64` result exceeding `int` range causes plan compilation to fail, as described under [`computeStartupLatency`](../query-compilation/compilation-passes.md#computestartuplatency).
+`HashStartupLatency()` in `SOperations.hpp` computes this form for every period. The Lean theorem `exactInterleaveTail_closed` states equality of the closed form and the maximum, while `exactInterleaveTail_exact` states minimality of that maximum. [Formal foundations and proofs](formal-foundations-and-proofs.md#connecting-proofs-to-the-implementation) presents the derivation and the limits of the connection to the implementation. The calculation uses `__int128` and caps the result at `INT64_MAX`. A tail exceeding `int` range causes plan compilation to fail, as described under [`computeStartupLatency`](../query-compilation/compilation-passes.md#computestartuplatency).
 
 ## The shift \\(\tau_N\\)
 

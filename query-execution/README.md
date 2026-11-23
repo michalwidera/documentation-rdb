@@ -15,3 +15,5 @@ The deadline generator retains intervals 1/3 and 1/2, because every deadline of 
 Analyzing the discussion below may make clearer the comments, mentioned earlier in the chapter, generated for the swirly program showing the generated marble diagrams.
 
 See [Runtime errors](runtime-errors.md) for diagnostic causes, system responses, and recommended operator actions. The chapter covers data sources, computation, storage, rules, the bus and IPC, and client tools.
+
+The horizon bounds how long a plan can process data in an epoch. The tree traversal chapter explains the limit and how to check it. [Timeline horizon](query-tree-traversal-algorithm.md#timeline-horizon).

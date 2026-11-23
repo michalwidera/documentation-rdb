@@ -31,6 +31,8 @@ $ xtrdb -n < script.xtrdb
 
 The `-s/--storagemap` option only runs the data-file structure report and exits the program (without entering the REPL).
 
+An unknown option or argument parsing error prints a diagnostic on stderr and exits with the code corresponding to `EINTR` (`4` on Linux).
+
 Once started, the tool prints a `.` prompt and waits for a command. Every command ends with pressing Enter.
 
 ---

@@ -21,11 +21,12 @@ A storage `RETENTION` capacity must be positive. In its two-part form, the segme
 | Output record of each stream | `1 MiB` (`1048576` bytes) | Sum of field sizes after schema inference. |
 | Input record of each stream | `1 MiB` (`1048576` bytes) | An AGSE window, sum, or interleave can build an input larger than the output record. |
 | Sum of flat record elements across the plan | `2^18` (`262144`) | Bounds descriptor construction and execution cost, including many small fields. |
+| Required stream history capacity | `INT_MAX` (`2147483647`) records | The capacity computed from consumer reads must fit in `int`. The RAM history budget is checked separately. |
 | Logical origin and startup tail | `INT_MAX` (`2147483647`) slots each | Compiler results must fit the `int` representation used in the plan. |
 
 The 148-stream check after expansion applies to plans with a generator and runs before copying its instances. A plan without a generator may pass that stage, but the bus slot limit is checked when the plan is registered or replaced. Record and field sizes are checked before building potentially large descriptors.
 
-The compiler names the stream and the exceeded dimension, for example `Stream 'x' reads an input record of 1048577 bytes; the limit is 1048576`, `Plan needs 262145 record elements; the limit is 262144 (reached at stream 'x')`, `Stream 'x' has a logical origin of ... slots; the limit is 2147483647`, or the corresponding `startup latency` message.
+The compiler names the stream and the exceeded dimension, for example `Stream 'x' reads an input record of 1048577 bytes; the limit is 1048576`, `Plan needs 262145 record elements; the limit is 262144 (reached at stream 'x')`, `Stream 'x' has a logical origin of ... slots; the limit is 2147483647`, or the corresponding `startup latency` message. When the history capacity exceeds its limit, `Stream 'a' needs a history of ... records for stream 's'; the limit is 2147483647` names both streams. See [Timeline horizon](../query-execution/query-tree-traversal-algorithm.md#timeline-horizon) for the limit on plan execution time.
 
 ## RAM history budget
 

@@ -142,7 +142,7 @@ The core returns recoverable errors as `rdb::Result<T>`; the binding translates 
 
 `rdb::fatal()` and `RDB_ASSERT` invoke a separate process handler that never returns. Its default action terminates the host through `abort` (SIGABRT), including a Jupyter kernel; the binding does not turn this path into a Python exception. `xretractor` installs its own handler, exiting with code 1 and cleaning up IPC. The handler is a policy for the whole process, rather than one Engine. `RDB_NOEXCEPT_CHECK=OFF` does not change this behavior. Failures inside `noexcept` or during destruction also have no general interpreter-survival guarantee.
 
-Invalid input should not reach the fatal path: for example, the compiler refuses deinterleave `&` or `%` when its argument equals the source interval, giving `CompileError`. Correct the plan and reuse Engine. Subprocess tests in `test_error_classes.py` and `test_fatal_paths.py` check the Result, C++ exception and SIGABRT boundaries; `ut_compiler` also guards the deinterleave refusal.
+Invalid input should not reach the fatal path: for example, the compiler refuses deinterleave `&` or `%` when its argument is equal to or shorter than the source interval, giving `CompileError`. Correct the plan and reuse Engine. Subprocess tests in `test_error_classes.py` and `test_fatal_paths.py` check the Result, C++ exception and SIGABRT boundaries; `ut_compiler` also guards the deinterleave refusal.
 
 ## Memory ownership, NumPy and DLPack
 
@@ -168,6 +168,8 @@ CPU/DLPack does not pin engine buffers or provide pinned host memory for CUDA. C
 ## Embedded-plan limits
 
 `compile()` refuses DUMP, SYSTEM, `:ROTATION` and DEVICE sources as `CompileError`: they require service state or execution phases that Engine lacks. A missing input gives the `IOError` described above. Python push ingest and mobile targets are unavailable. The complete service and its configuration remain the responsibility of `xretractor`.
+
+The embedded engine uses the same [timeline horizon](../query-execution/query-tree-traversal-algorithm.md#timeline-horizon). Attempting a slot past the horizon raises `ConfigError` and sets `failed`. Automatic epoch restart is an `xretractor` option.
 
 ## Contract sources and tests
 
