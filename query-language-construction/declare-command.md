@@ -11,6 +11,7 @@ BINFILE | TEXTFILE | DEVICE source
 [TIMEOUT time]
 [DISPOSABLE]
 [ONESHOT]
+[LOOP]
 [HOLD]
 ```
 
@@ -18,7 +19,7 @@ BINFILE | TEXTFILE | DEVICE source
 
 _Fig. 3. DECLARE command syntax diagram_
 
-The railroad diagram in Fig. 3 was generated from the `declare_statement` rule in the system's ANTLR4 grammar (`RQL.g4`). The diagram is read by following the lines from left to right: rounded green boxes are keywords and symbols entered literally, rectangles are values supplied by the user. A loop looping back through a comma means multiple field declarations are possible; the branch at the rate shows it can be written as a fraction (numerator/denominator) or as a single number; the branch before the source is the choice of the source kind (`BINFILE`, `TEXTFILE`, `DEVICE` or the deprecated `FILE`); the track bypassing TIMEOUT means the read deadline is optional, and its value - like the rate - is written as a fraction or a number; tracks bypassing DISPOSABLE, ONESHOT, and HOLD mean each of these directives is optional.
+The railroad diagram in Fig. 3 was generated from the `declare_statement` rule in the system's ANTLR4 grammar (`RQL.g4`). The diagram is read by following the lines from left to right: rounded green boxes are keywords and symbols entered literally, rectangles are values supplied by the user. A loop looping back through a comma means multiple field declarations are possible; the branch at the rate shows it can be written as a fraction (numerator/denominator) or as a single number; the branch before the source is the choice of the source kind (`BINFILE`, `TEXTFILE`, `DEVICE` or the deprecated `FILE`); the track bypassing TIMEOUT means the read deadline is optional, and its value - like the rate - is written as a fraction or a number; tracks bypassing DISPOSABLE, ONESHOT, LOOP, and HOLD mean each of these directives is optional. The diagram shows the full keywords; the abbreviations `BFILE`, `TFILE`, and `INT` are described in [Source kinds](#source-kinds) and [Field types](#field-types).
 
 ## Source kinds
 
@@ -38,9 +39,16 @@ DECLARE sample BYTE STREAM sensor, 0.02 DEVICE '/dev/urandom'
 
 The extension selects nothing: `BINFILE 'bytes.txt'` reads raw bytes, and `TEXTFILE 'values.dat'` parses text.
 
+`BFILE` is short for `BINFILE`, and `TFILE` is short for `TEXTFILE`; both may also be written in lowercase (`bfile`, `tfile`). An abbreviation is the same token as the full keyword, so the plan, the descriptor (`TYPE BINFILE` or `TYPE TEXTSOURCE`), and the behavior of the source are identical. The abbreviations shorten `DECLARE` lines:
+
+```rql
+DECLARE MLII INT, V1 INT STREAM ecg, 1/360 BFILE 'rec205'
+DECLARE bp_coef INT[25] STREAM bpf, 1 TFILE 'bp_coef.txt' LOOP
+```
+
 `DEVICE` is a live source, so it takes neither `DISPOSABLE` nor `HOLD` - these directives apply to replayed files (`BINFILE`, `TEXTFILE`), see [Read Options](declare-command-read-options.md). It does take `ONESHOT` and its own `TIMEOUT` clause, described in [Reading a DEVICE source and TIMEOUT](#reading-a-device-source-and-timeout). Opening a FIFO declared as `DEVICE` does not wait for a writer - the plan starts, and the writer may connect later.
 
-The words `BINFILE`, `TEXTFILE`, `DEVICE` and `TIMEOUT` are reserved - no stream or field may be named that way (in lowercase either).
+The words `BINFILE`, `TEXTFILE`, `BFILE`, `TFILE`, `DEVICE` and `TIMEOUT` are reserved - no stream or field may be named that way (in lowercase either).
 
 ### File kind check
 
@@ -104,11 +112,13 @@ Every field has a name and a type. Available types:
 | Type      | Size | Description                        |
 | --------- | ---- | ----------------------------------- |
 | `BYTE`    | 1 B  | unsigned 8-bit integer               |
-| `INTEGER` | 4 B  | signed 32-bit integer                |
+| `INTEGER` | 4 B  | signed 32-bit integer; short form `INT` |
 | `UINT`    | 4 B  | unsigned 32-bit integer              |
 | `FLOAT`   | 4 B  | 32-bit floating-point number         |
 | `DOUBLE`  | 8 B  | 64-bit floating-point number         |
 | `STRING`  | N B  | fixed-length byte string of length N |
+
+`INT` is short for `INTEGER` only when written in uppercase. `int` and `Int` remain a function name - the short form of `to_integer` (see [Field expressions and scalar functions](select-command/field-expressions-and-scalar-functions.md)) - so `DECLARE a int ...` is a syntax error, and `INT(a)` in an expression is not a function call but a type name in the wrong place. The short form works wherever `INTEGER` does: in a `DECLARE` field, in an array (`INT[25]`), and in the explicit type of `LET` and `VAR` (`LET K : INT = 5`).
 
 ### Field arrays (`type[N]`)
 

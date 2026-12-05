@@ -212,8 +212,8 @@ The file `rec205-detect.rql` implements the complete five-stage pipeline for bot
 SUBSTRAT 'memory'
 
 DECLARE MLII INTEGER, V1 INTEGER STREAM ecg, 1/360 BINFILE 'rec205'
-DECLARE bp_coef INTEGER[25] STREAM bpf, 1 TEXTFILE 'bp_coef.txt'
-DECLARE d_coef INTEGER[5]   STREAM df,  1 TEXTFILE 'd_coef.txt'
+DECLARE bp_coef INTEGER[25] STREAM bpf, 1 TEXTFILE 'bp_coef.txt' LOOP
+DECLARE d_coef INTEGER[5]   STREAM df,  1 TEXTFILE 'd_coef.txt' LOOP
 
 # Extracting the channels
 SELECT ecg.MLII            STREAM mlii    FROM ecg VOLATILE
@@ -246,6 +246,8 @@ STREAM detect_out FROM mlii+v1+mwi+mwi_thr VOLATILE
 The `@(1,25)` operator creates a 25-sample sliding window directly in `FROM`. The `mlii[_]` index expands according to the 25 slots contributed by this window to the input record, and `SUMC` adds the products with `bpf[_]`. The discrete convolution therefore does not require a separate `mlii_win` query. The same notation creates the five-element differentiating convolution - see [Underscore Symbol Processing](../query-compilation/underscore-symbol-processing.md).
 
 The compiler extracts windows and reducers from a compound `FROM` clause into compiler-generated substrates. `VOLATILE` applies to the stream named by a given `SELECT`, not to these automatic nodes. The `SUBSTRAT 'memory'` directive keeps the complete intermediate pipeline in memory; without it, the generated windows would use the default on-disk storage.
+
+Each coefficient file holds one record. `LOOP` rereads it also under `xretractor -u`, so the run ends at the end of the recording rather than after the first period of the `bpf` and `df` streams - see [Read options](../query-language-construction/declare-command-read-options.md#loop).
 
 The `bp_acc[0]/1000` division in step 1 compensates for the integer scale of the band-pass filter coefficients. The second `/1000`, after exponentiation in step 3, limits value growth; without it, `d_out[0]^2` could exceed the `int32` range (2,147,483,647) for typical ECG amplitudes.
 

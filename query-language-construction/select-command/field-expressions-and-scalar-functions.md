@@ -76,7 +76,7 @@ The sole name-and-arity list shared by the compiler and evaluator is the `rqlFun
 | ----- | --------- |
 | Mathematical | `Sqrt`, `Ceil`, `Floor`, `Abs`, `round`, `trunc`, `sin`, `cos`, `exp`, `tan`, `log`, `log2` |
 | Value handling | `isnull`, `null2zero`, `IsZero`, `IsNonZero`, `Length` |
-| Conversions | `to_integer`, `to_float`, `to_double`, `to_string` |
+| Conversions | `to_integer`, `to_float`, `to_double`, `to_string`; short forms `int`, `float`, `real`, `str` |
 
 Every function takes one expression argument. The only exception is the optional output field width in `to_string(expression : width)`.
 
@@ -93,6 +93,8 @@ Every function takes one expression argument. The only exception is the optional
 `Length(x)` accepts a string only. It counts the actual value up to the first zero byte, not the declared `STRING[N]` width. A `STRING[8]` field containing `alpha` therefore yields 5. A numeric argument is a runtime error.
 
 ### Conversions
+
+Each conversion has a short form: `int` = `to_integer`, `float` = `to_float`, `real` = `to_double`, `str` = `to_string` (e.g. `str(a[0]:8)`). The short form exists only in the parser - the plan and its dumps use the full name. Like function names, a short form ignores letter case, except for spellings taken by type names: `INT`, `FLOAT`, and `Float` are types, so `INT(a[0])` and `Float(a[0])` are syntax errors, while `int(a[0])`, `Int(a[0])`, and `float(a[0])` are calls. The `INT` type is described in [Field types](../declare-command.md#field-types).
 
 `to_integer`, `to_float`, and `to_double` convert a numeric or textual value to the named type. NULL passes through unchanged. `to_integer` truncates toward zero rather than flooring: `to_integer(-8/3)` yields `-2`. A floating-point value that `INTEGER` cannot hold - NaN and infinity included - yields `NULL`, exactly like arithmetic overflow. The same rule covers mathematical functions over an integer field whose result returns to the argument type: `Sqrt(-4)` and `log(0)` over an `INTEGER` field yield `NULL`. The range is checked after truncating the fractional part: for a `DOUBLE` argument, the value `2147483647.5` yields `2147483647`, whereas `2147483648.0` yields `NULL`. The rule does not stop at integer types: `NaN` and infinity have no rational approximation, so a floating-point value written into a `RATIONAL` field yields `NULL` just as it does for `INTEGER`, not zero.
 

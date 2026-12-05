@@ -71,7 +71,7 @@ Eight records produce eight slots and logical time 4 at interval 1/2. Records, a
 | `rows(stream, first=None, count=None)` | Iterator of copied records, starting at the oldest retained record by default |
 | `close()`, `with Engine() as engine` | Closes the plan and releases resources; ordinary close is idempotent |
 
-The default `until_eof=True` stops after the slot in which the first declared source runs dry. `until_eof=False` allows sources to wrap at EOF. A plan without an ending input needs a budget such as `run(slots=8)` or interruption. A slot is not a record count for every stream: streams can have different intervals and delayed starts.
+The default `until_eof=True` stops after the slot in which the first declared source runs dry. `until_eof=False` allows sources to wrap at EOF. A declaration with [`LOOP`](../query-language-construction/declare-command-read-options.md#loop) wraps also under `until_eof=True` and does not end the plan. A plan without an ending input needs a budget such as `run(slots=8)` or interruption. A slot is not a record count for every stream: streams can have different intervals and delayed starts.
 
 A failed recompilation also closes the previous plan; refusal does not restore it. After K2/K3, fix the request and compile again. Failure inside a slot latches `failed`; subsequent `step()` repeats the failure class until recompilation. Existing results can remain readable after K4. K1 additionally taints the module until interpreter restart.
 

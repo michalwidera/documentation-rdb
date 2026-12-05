@@ -1,15 +1,16 @@
 # DECLARE Read Options
 
-The `DECLARE` command accepts three optional directives that affect how a declared file source is read and its lifecycle:
+The `DECLARE` command accepts four optional directives that affect how a declared file source is read and its lifecycle:
 
 ```rql
 DECLARE field type STREAM name, rate BINFILE | TEXTFILE source
     [DISPOSABLE]
     [ONESHOT]
+    [LOOP]
     [HOLD]
 ```
 
-The directives are independent and can be combined freely. They apply to replayed files (`BINFILE`, `TEXTFILE`). The live source `DEVICE` takes only `ONESHOT` of them, with the meaning described below - see the [matrix](#options-and-source-kinds-matrix) at the end of the chapter. The read deadline of `DEVICE` is set by the separate `TIMEOUT` clause, described in the [DECLARE Command](declare-command.md#reading-a-device-source-and-timeout) chapter.
+The directives are independent and can be combined freely, with one exception: `LOOP` and `ONESHOT` exclude each other. They apply to replayed files (`BINFILE`, `TEXTFILE`). The live source `DEVICE` takes only `ONESHOT` of them, with the meaning described below - see the [matrix](#options-and-source-kinds-matrix) at the end of the chapter. The read deadline of `DEVICE` is set by the separate `TIMEOUT` clause, described in the [DECLARE Command](declare-command.md#reading-a-device-source-and-timeout) chapter.
 
 ## ONESHOT
 
@@ -31,9 +32,24 @@ A `DEVICE` source has no file to rewind, so `ONESHOT` changes only the meaning o
 DECLARE sample INTEGER STREAM recording, 1/100 DEVICE '/tmp/recording.fifo' ONESHOT
 ```
 
-The `--until-eof` (`-u`) option of `xretractor` reads all sources as if every declaration carried `ONESHOT`, and stops processing once the first of them is exhausted. For a `DEVICE` source exhaustion is checked before the slot that would get a `NULL` record from beyond the end of data, so such a record reaches no stream.
+The `--until-eof` (`-u`) option of `xretractor` reads all sources except declarations with [`LOOP`](#loop) as if every declaration carried `ONESHOT`, and stops processing once the first of them is exhausted. For a `DEVICE` source exhaustion is checked before the slot that would get a `NULL` record from beyond the end of data, so such a record reaches no stream.
 
 The source must pass the [availability check](declare-command.md#file-kind-check) before execution. A missing file or failed open ends the run with an environment error, K4, and code `EIO`, including with `--until-eof`. A successfully opened FIFO without a writer follows the first-data waiting rule described above.
+
+## LOOP
+
+`LOOP` forces looped reading of the file also when the run uses `--until-eof` (`-u`). Without `-u` it changes nothing, because the file returns to its beginning after the end of data anyway. With `-u`, a declaration with `LOOP` does not get `ONESHOT`, is never counted as exhausted, and does not end the run - the end is set by the first exhausted source without `LOOP`.
+
+```rql
+DECLARE MLII INT, V1 INT STREAM ecg, 1/360 BFILE 'rec205'
+DECLARE bp_coef INT[25] STREAM bpf, 1 TFILE 'bp_coef.txt' LOOP
+```
+
+Use case: constants stored in a file, such as one-record filter coefficients. Without `LOOP`, an `xretractor -u` run of such a plan ends after the first period of the coefficient stream (here after 1 s), not at the end of the signal. With `LOOP`, the coefficients are reread and the run ends when the `rec205` recording is exhausted. When every declaration of the plan has `LOOP`, `-u` has nothing to exhaust and the run lasts until the `-m` limit.
+
+The same rule applies to a declaration added by an Ad Hoc query to a service started with `--until-eof`, and to the engine embedded in Python when the plan was compiled with `until_eof=True` (the default of `compile()`, see [Python and Jupyter API](../appendices/python-jupyter-api.md)).
+
+`LOOP` together with `ONESHOT` is a compile error (`DECLARE s: LOOP and ONESHOT exclude each other`). `DEVICE` does not take `LOOP`, because a live source cannot be rewound (`DECLARE s: DEVICE does not take LOOP; a live source never rewinds`). The ending rule is checked by the `untileof_stop` test.
 
 ## DISPOSABLE
 
@@ -61,6 +77,7 @@ Use case: keeping the start of a recording until it is first needed, e.g. on use
 | ------------- | :-------: | :----------------------: | :-----------------: |
 | _(default)_   | yes       | no                       | no                   |
 | `ONESHOT`     | no        | no                       | no                   |
+| `LOOP`        | yes, also with `-u` | no             | no                   |
 | `DISPOSABLE`  | yes       | yes                      | no                   |
 | `HOLD`        | yes       | no                       | yes                  |
 
@@ -69,9 +86,10 @@ Use case: keeping the start of a recording until it is first needed, e.g. on use
 | Option       | `BINFILE` | `TEXTFILE` | `DEVICE` |
 | ------------ | :-------: | :--------: | :------: |
 | `ONESHOT`    | yes       | yes        | yes      |
+| `LOOP`       | yes       | yes        | no       |
 | `DISPOSABLE` | yes       | yes        | no       |
 | `HOLD`       | yes       | yes        | no       |
 
-`DEVICE` with `DISPOSABLE` or `HOLD` is a compile error naming the stream and the option, e.g. `DECLARE s: DEVICE does not take HOLD`. The reasons: holding the reads does not stop the producer, it only builds up a backlog, and `DISPOSABLE` would delete the path of the device or FIFO, whose lifecycle does not belong to the reader. `ONESHOT` on `DEVICE` does not rewind a file, it only marks the end of data - see [ONESHOT](#oneshot).
+`DEVICE` with `DISPOSABLE` or `HOLD` is a compile error naming the stream and the option, e.g. `DECLARE s: DEVICE does not take HOLD`; `LOOP` has its own message, given in [LOOP](#loop). The reasons: holding the reads does not stop the producer, it only builds up a backlog, and `DISPOSABLE` would delete the path of the device or FIFO, whose lifecycle does not belong to the reader. `ONESHOT` on `DEVICE` does not rewind a file, it only marks the end of data - see [ONESHOT](#oneshot).
 
 The deprecated `FILE` form resolved as `DEVICE` (a `/dev/...` path) behaves the same: it refuses `DISPOSABLE` and `HOLD` and accepts `ONESHOT` - see [Deprecated FILE form](declare-command.md#deprecated-file-form).

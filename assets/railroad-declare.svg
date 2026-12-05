@@ -53,13 +53,16 @@
 <path d="M622.25 284h0.0" /><path d="M767.25 284h0.0" /><path d="M622.25 284a10 10 0 0 0 10 -10v0a10 10 0 0 1 10 -10" /><g>
 <path d="M642.25 264h105.0" /></g><path d="M747.25 264a10 10 0 0 1 10 10v0a10 10 0 0 0 10 10" /><path d="M622.25 284h20" /><g class="terminal ">
 <path d="M642.25 284h0.0" /><path d="M747.25 284h0.0" /><rect height="22" rx="10" ry="10" width="105" x="642.25" y="273"></rect><text x="694.75" y="288">DISPOSABLE</text></g><path d="M747.25 284h20" /></g></g><path d="M813.0 284a10 10 0 0 1 10 10v59a10 10 0 0 1 -10 10h-753.0a10 10 0 0 0 -10 10v8a10 10 0 0 0 10 10" /><g>
-<path d="M60.0 391h269.75" /><path d="M543.25 391h269.75" /><g>
-<path d="M329.75 391h0.0" /><path d="M449.25 391h0.0" /><path d="M329.75 391a10 10 0 0 0 10 -10v0a10 10 0 0 1 10 -10" /><g>
-<path d="M349.75 371h79.5" /></g><path d="M429.25 371a10 10 0 0 1 10 10v0a10 10 0 0 0 10 10" /><path d="M329.75 391h20" /><g class="terminal ">
-<path d="M349.75 391h0.0" /><path d="M429.25 391h0.0" /><rect height="22" rx="10" ry="10" width="79.5" x="349.75" y="380"></rect><text x="389.5" y="395">ONESHOT</text></g><path d="M429.25 391h20" /></g><g>
-<path d="M449.25 391h0.0" /><path d="M543.25 391h0.0" /><path d="M449.25 391a10 10 0 0 0 10 -10v0a10 10 0 0 1 10 -10" /><g>
-<path d="M469.25 371h54.0" /></g><path d="M523.25 371a10 10 0 0 1 10 10v0a10 10 0 0 0 10 10" /><path d="M449.25 391h20" /><g class="terminal ">
-<path d="M469.25 391h0.0" /><path d="M523.25 391h0.0" /><rect height="22" rx="10" ry="10" width="54" x="469.25" y="380"></rect><text x="496.25" y="395">HOLD</text></g><path d="M523.25 391h20" /></g></g><path d="M813.0 391h10" /><path d="M823.0 391h0.0" /></g><path d="M823.0 391h10" /><path d="M 833.0 391 h 20 m -10 -10 v 20 m 10 -20 v 20"></path></g><style>/* <![CDATA[ */
+<path d="M60.0 391h222.75" /><path d="M590.25 391h222.75" /><g>
+<path d="M282.75 391h0.0" /><path d="M402.25 391h0.0" /><path d="M282.75 391a10 10 0 0 0 10 -10v0a10 10 0 0 1 10 -10" /><g>
+<path d="M302.75 371h79.5" /></g><path d="M382.25 371a10 10 0 0 1 10 10v0a10 10 0 0 0 10 10" /><path d="M282.75 391h20" /><g class="terminal ">
+<path d="M302.75 391h0.0" /><path d="M382.25 391h0.0" /><rect height="22" rx="10" ry="10" width="79.5" x="302.75" y="380"></rect><text x="342.5" y="395">ONESHOT</text></g><path d="M382.25 391h20" /></g><g>
+<path d="M402.25 391h0.0" /><path d="M496.25 391h0.0" /><path d="M402.25 391a10 10 0 0 0 10 -10v0a10 10 0 0 1 10 -10" /><g>
+<path d="M422.25 371h54.0" /></g><path d="M476.25 371a10 10 0 0 1 10 10v0a10 10 0 0 0 10 10" /><path d="M402.25 391h20" /><g class="terminal ">
+<path d="M422.25 391h0.0" /><path d="M476.25 391h0.0" /><rect height="22" rx="10" ry="10" width="54" x="422.25" y="380"></rect><text x="449.25" y="395">LOOP</text></g><path d="M476.25 391h20" /></g><g>
+<path d="M496.25 391h0.0" /><path d="M590.25 391h0.0" /><path d="M496.25 391a10 10 0 0 0 10 -10v0a10 10 0 0 1 10 -10" /><g>
+<path d="M516.25 371h54.0" /></g><path d="M570.25 371a10 10 0 0 1 10 10v0a10 10 0 0 0 10 10" /><path d="M496.25 391h20" /><g class="terminal ">
+<path d="M516.25 391h0.0" /><path d="M570.25 391h0.0" /><rect height="22" rx="10" ry="10" width="54" x="516.25" y="380"></rect><text x="543.25" y="395">HOLD</text></g><path d="M570.25 391h20" /></g></g><path d="M813.0 391h10" /><path d="M823.0 391h0.0" /></g><path d="M823.0 391h10" /><path d="M 833.0 391 h 20 m -10 -10 v 20 m 10 -20 v 20"></path></g><style>/* <![CDATA[ */
 	svg.railroad-diagram {
 		background-color: transparent;
 	}
