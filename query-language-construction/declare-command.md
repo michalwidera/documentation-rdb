@@ -148,7 +148,7 @@ An example of a command that creates an object in RetractorDB returning random v
 DECLARE random_field INTEGER STREAM random_stream, 0.1 DEVICE '/dev/random'
 ```
 
-A file declared as `TEXTFILE` is read as a sequence of whitespace-separated tokens. Line boundaries do not define records: the field declarations and their arrays determine how many values form a record. By default, reading wraps to the beginning at EOF; `ONESHOT` or `--until-eof` disables this loop.
+A file declared as `TEXTFILE` is read as a sequence of whitespace-separated tokens. Line boundaries do not define records: the field declarations and their arrays determine how many values form a record. By default, reading wraps to the beginning at EOF. The `ONESHOT` directive limits reading to a single pass. The `--until-eof` mode reads sources without `LOOP` once and ends the plan when the first of them is exhausted. A file declared with [`LOOP`](declare-command-read-options.md#loop) still wraps to the beginning at EOF in this mode.
 
 ### Invalid numeric values in TEXTFILE
 
@@ -164,9 +164,9 @@ DECLARE field_1 INTEGER STREAM cyclic_stream, 0.1 TEXTFILE 'file.txt'
 
 > **_NOTE:_** The functionality described here is covered by the test: `Pattern7`, described in the appendix [Integration Tests](../appendices/integration-tests.md).
 
-A file declared as `BINFILE` is read as a sequence of raw records, also in a loop: after the last record has been read, the read position moves back to the beginning of the file.
+A file declared as `BINFILE` is read as a sequence of raw records. The same rules for rewinding apply as for `TEXTFILE`.
 
-The three optional directives (`ONESHOT`, `DISPOSABLE`, `HOLD`) control the lifecycle of file sources - a detailed description and comparison table can be found in the chapter [Read Options](declare-command-read-options.md).
+The `DISPOSABLE`, `ONESHOT`, `LOOP`, and `HOLD` directives govern how file sources are read and when they are removed. See [Read Options](declare-command-read-options.md) for their descriptions and a comparison table.
 
 ## Deprecated `FILE` form
 
