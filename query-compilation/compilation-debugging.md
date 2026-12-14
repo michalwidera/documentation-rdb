@@ -63,14 +63,14 @@ streamName(delta) [tail=W] [origin=O]
 | `:- STREAM_ADD` | The stream-sum operator (`+` in FROM) |
 | `:- STREAM_HASH` | The stream-interleave operator (`#` in FROM) |
 | `:- STREAM_TIMEMOVE(n)` | Time shift (`>n` in FROM) |
-| `field: TYPE` | An output-schema field, after type promotion |
+| `field: TYPE` or `field: TYPE[N]` | A schema field (after type promotion in a computed stream); for array fields in `DECLARE` and `STRING` fields with dimension `N > 1`, the type is followed by a literal `[N]` (for example `INTEGER[4]`, `STRING[10]`), while `N = 1` prints the type name alone |
 | `PUSH_ID(s[n])` | Pushes the value of field `n` from stream `s` onto the stack - the effect of aliasing is visible here |
 | `PUSH_VAL(x)` | Pushes the constant `x` onto the stack |
 | `ADD`, `MULTIPLY`, ... | An arithmetic operation: pops two arguments off the stack, pushes the result |
 
 The `tail` and `origin` annotations are printed only for positive values; an absent annotation means zero. When both occur, `tail` precedes `origin`. See [Tails, Logical Origins and Operator Observability](../mathematical-foundations/operator-tails-and-observability.md) for details of both quantities.
 
-The plan is topologically ordered: every producer appears before the streams that consume it. Ephemeris blocks (`DECLARE`) contain the field list and the path to the data file.
+The plan is topologically ordered: every producer appears before the streams that consume it. Ephemeris blocks (`DECLARE`) contain the field list (with literal `[N]` dimensions for array and string fields where `N > 1`) and the path to the data file. In derived streams, arrays are already expanded into individual fields, while `STRING` fields keep their `[N]` dimension when `N > 1`.
 
 **Aliasing in the plan**: if two output fields point to the same `PUSH_ID`, they are aliases. In the example, `result_0` and `result_2` are both `PUSH_ID(merged[0])` - confirmation that `merged[0]` and `core0[0]` are the same position. See [Aliasing](aliasing.md).
 
