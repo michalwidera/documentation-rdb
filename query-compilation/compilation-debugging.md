@@ -38,7 +38,13 @@ The [Syntax and Compilation Errors](../query-language-construction/syntax-and-co
 
 ## How to read the compilation plan
 
-For the canonical `query.rql` from this chapter, the plan looks as follows:
+Save the following query as `query.rql`. Two sources feed the `merged` stream. The third source, `core2`, is independent.
+
+```rql
+{{#include ../regen/debug.rql}}
+```
+
+Run `xretractor query.rql -c` to print the plan that we will draw with `rql2svg`.
 
 ```rasm
 {{#include ../regen/out/debug.txt}}
@@ -72,13 +78,27 @@ The `tail` and `origin` annotations are printed only for positive values; an abs
 
 The plan is topologically ordered: every producer appears before the streams that consume it. Ephemeris blocks (`DECLARE`) contain the field list (with literal `[N]` dimensions for array and string fields where `N > 1`) and the path to the data file. In derived streams, arrays are already expanded into individual fields, while `STRING` fields keep their `[N]` dimension when `N > 1`.
 
-**Aliasing in the plan**: if two output fields point to the same `PUSH_ID`, they are aliases. In the example, `result_0` and `result_2` are both `PUSH_ID(merged[0])` - confirmation that `merged[0]` and `core0[0]` are the same position. See [Aliasing](aliasing.md).
+**Aliasing in the plan.** Both `result_0` and `result_2` read `merged[0]`. In the `result` block, both fields use `PUSH_ID(result[0])`. Similarly, `result_1` and `result_3` read `merged[2]` using `PUSH_ID(result[2])`. See [Aliasing](aliasing.md).
 
 **Substrates in the plan**: an automatically generated substrate appears as a block with a name like `STREAM_HASH_core0_core1` - with no corresponding `SELECT` in the source file. See [Substrates](substrates.md).
 
 ## Visualizing the dependency graph
 
-Instead of text, you can generate a graph in DOT format and process it with `graphviz`:
+### Query plan as SVG
+
+Run [`rql2svg`](../appendices/command-line-options/rql2svg.md) from release 0.1.15 in the directory containing `query.rql`. It runs `xretractor query.rql -c` and saves the drawing to `plan.svg`. The `--cards` option adds cards showing the field expressions at each node.
+
+```bash
+rql2svg query.rql --cards --outfile plan.svg
+```
+
+[![Query plan. The + operator combines core0 and core1 into merged, which feeds result. A separate track shows core2.](../assets/rql2svg-debug.svg)](../assets/rql2svg-debug.svg)
+
+Click the drawing to open the full-size SVG. To the left of `merged`, the `+` sign represents the `STREAM_ADD` instruction and `W = 1` corresponds to `tail=1`. The `result` card shows that the query selects the same pair of fields twice. Stream `core2` follows a separate track because no `SELECT` uses it.
+
+### Dependency graph in DOT format
+
+To inspect stack instructions in the graph nodes, generate a DOT file with `-f -t -s` and render it with Graphviz.
 
 ```bash
 xretractor -c -d -f -t -s query.rql > out.dot && dot -Tsvg out.dot -o out.svg
@@ -99,7 +119,7 @@ The graph shows dependencies between streams as edges directed from sources to r
 
 DOT output is produced only after **successful compilation**. `-d` does not show a partial graph of a refused plan. Invoke `dot` through `&&`, as above, so a compilation refusal does not lead to processing an empty or incomplete file.
 
-> **_NOTE:_** The functionality described here is covered by the test: `issue31_doc`, described in the appendix [Integration Tests](../appendices/integration-tests.md).
+> **_NOTE:_** The `issue31_doc` test checks DOT graph generation. See [Integration Tests](../appendices/integration-tests.md).
 
 ## Verifying intervals
 

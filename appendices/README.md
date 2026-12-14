@@ -28,19 +28,11 @@ The appendices contain documents not directly related to the system's constructi
 
 - **[Command-Line Options](command-line-options/)**
 
-  Complete command-line flag documentation for all three of the system's tools:
-
-  | Tool         | Role                                                                  |
-  | ------------ | ----------------------------------------------------------------------- |
-  | `xretractor` | The main processing process: compiles RQL queries and executes the plan |
-  | `xqry`       | Client: queries a running `xretractor` via shared memory         |
-  | `xtrdb`      | Inspection tool: analyzes binary artifacts and metadata           |
-
-  Each tool is described in its own subchapter, with example invocations and explanations of the individual switches.
+  Options and examples for `xretractor`, `xqry`, `xtrdb`, and [`rql2svg`](command-line-options/rql2svg.md), the tool for drawing query plans.
 
 - **[Integration Tests](integration-tests.md)**
 
-  A catalog of all the system's integration tests, with a description of the functionality each one verifies. Integration tests run the actual binaries (`xretractor`, `xqry`, `xtrdb`) and compare their results against patterns - unlike GTest unit tests, which test isolated library classes.
+  A catalog of all the system's integration tests, with a description of the functionality each one verifies. Integration tests run the actual binaries (`xretractor`, `xqry`, `xtrdb`, `rql2svg`) and compare their results against patterns - unlike GTest unit tests, which test isolated library classes.
 
   Scenarios live in the shared **`test/IntegrationTest`** tree. Tests that start a server receive one of sixteen `RDB_NAMESPACE` namespaces and a CTest resource lock for their directory, so most can run concurrently without stream-name, IPC, or working-file collisions. Scenarios examining global identity, cooperation between multiple servers, or leftover cleanup may require `RUN_SERIAL`.
 

@@ -83,6 +83,7 @@
     * [xretractor](appendices/command-line-options/xretractor.md)
     * [xqry](appendices/command-line-options/xqry.md)
     * [xtrdb](appendices/command-line-options/xtrdb.md)
+    * [rql2svg](appendices/command-line-options/rql2svg.md)
   * [System Origin](appendices/system-origin/README.md)
     * [Why Was This Name Chosen for the System?](appendices/system-origin/why-this-name.md)
   * [RQL Syntax Highlighting](appendices/syntax-highlighting/README.md)

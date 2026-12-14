@@ -4,21 +4,21 @@ The embedded library executes RQL inside Python without a daemon. Its [API contr
 
 ## Installing from PyPI
 
-The [`retractordb` package is published on PyPI](https://pypi.org/project/retractordb/). Release [v0.1.12](https://github.com/michalwidera/retractordb/releases/tag/v0.1.12) provides prebuilt Python wheels on both PyPI and GitHub Releases. `pip install retractordb` installs the package with the embedded `retractordb._core` library; no local engine compilation or running service is required. The [project website](https://retractordb.com/) introduces RetractorDB, while the [system installer](https://retractordb.com/install/) installs the separate CLI programs and service.
+Python wheels for [RetractorDB](https://retractordb.com/) version 0.1.15 are available on [PyPI](https://pypi.org/project/retractordb/0.1.15/) and [GitHub Releases](https://github.com/michalwidera/retractordb/releases/tag/v0.1.15). Running `pip install retractordb` installs the latest compatible version with the embedded `retractordb._core` library. You can run queries without compiling the engine or starting a service. Install the command-line tools, including `rql2svg`, separately with the [system installer](https://retractordb.com/install/).
 
-The following example pins version `0.1.12` and creates an environment in your project directory. `--only-binary=retractordb` requires a prebuilt wheel instead of attempting to build the engine from source:
+Create a virtual environment in your project directory and install version `0.1.15`. The `--only-binary=retractordb` option requires a prebuilt wheel for your platform and Python version.
 
 ```bash
 python3.12 -m venv .venv-rdb
 .venv-rdb/bin/python -m pip install --upgrade pip
-.venv-rdb/bin/python -m pip install --only-binary=retractordb 'retractordb==0.1.12' jupyterlab ipykernel
+.venv-rdb/bin/python -m pip install --only-binary=retractordb 'retractordb==0.1.15' jupyterlab ipykernel
 .venv-rdb/bin/python -c 'import retractordb._core; print(retractordb._core.__file__)'
 .venv-rdb/bin/python -m pip check
 ```
 
 `pip` selects a wheel matching your interpreter and platform and installs NumPy (`numpy>=1.23`). PyTorch is optional and is not installed by default. Importing `_core` establishes extension availability, rather than just the pure monitoring client.
 
-Release `0.1.12` publishes six wheels:
+Release `0.1.15` provides six wheels. Each wheel includes the project license and third-party notices for the engine and `_core` in `retractordb-0.1.15.dist-info/licenses/`.
 
 | Platform | Minimum glibc | CPython variants |
 | --- | --- | --- |
@@ -31,19 +31,19 @@ Install PyTorch for your CPU/CUDA environment yourself. It is unnecessary for pl
 
 ## Installing a wheel from GitHub Releases
 
-Alternatively, download a `.whl` file from [release v0.1.12](https://github.com/michalwidera/retractordb/releases/tag/v0.1.12) or the PyPI files section. Keep the complete filename, SHA-256 and source revision information from the build process. This release's wheels on GitHub and PyPI have identical filenames and SHA-256 checksums.
+Alternatively, download a `.whl` file from [release v0.1.15](https://github.com/michalwidera/retractordb/releases/tag/v0.1.15) or the [file list on PyPI](https://pypi.org/project/retractordb/0.1.15/#files). Keep the complete filename, SHA-256 and source revision information from the build process. This release's wheels on GitHub and PyPI have identical filenames and SHA-256 checksums.
 
-This Linux x86_64 and CPython 3.12+ example downloads a specific wheel and verifies its published checksum. Run it in your project directory; if you do not have an environment yet, create one with the commands below:
+The following commands download the wheel for Linux x86_64 and CPython 3.12+ and verify its SHA-256 checksum. Run them in your project directory. Stop if the checksum does not match.
 
 ```bash
 python3.12 -m venv .venv-rdb
 .venv-rdb/bin/python -m pip install 'numpy>=1.23' jupyterlab ipykernel
-RDB_WHEEL="retractordb-0.1.12-cp312-abi3-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl"
-curl -fLO "https://github.com/michalwidera/retractordb/releases/download/v0.1.12/$RDB_WHEEL"
+RDB_WHEEL="retractordb-0.1.15-cp312-abi3-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl"
+curl -fLO "https://github.com/michalwidera/retractordb/releases/download/v0.1.15/$RDB_WHEEL"
 printf '%s  %s\n' \
-  '511ca1401d9d0e268dd99f8ecfadbeb1e6f8c96ffce141c1a69891e87cffd287' "$RDB_WHEEL" \
-  | sha256sum --check
-.venv-rdb/bin/python -m pip install --no-deps "$RDB_WHEEL"
+  '6729ebc6a67610de85e39dc6f988f14beb64dec6ba251fac0a98489704d14208' "$RDB_WHEEL" \
+  | sha256sum --check &&
+  .venv-rdb/bin/python -m pip install --no-deps "$RDB_WHEEL"
 .venv-rdb/bin/python -c 'import retractordb._core; print(retractordb._core.__file__)'
 .venv-rdb/bin/python -m pip check
 ```
@@ -61,19 +61,19 @@ The kernel and extension must use compatible Python versions. You can explicitly
 .venv-rdb/bin/jupyter lab
 ```
 
-Select "RetractorDB wheel" in Jupyter. This registration intentionally changes user configuration; the local profile script below keeps its kernel inside the venv rather than registering it globally. The code repository's notebooks are [`j0_storage.ipynb`](https://github.com/michalwidera/retractordb/blob/v0.1.12/api/python/notebooks/j0_storage.ipynb), [`j1_engine.ipynb`](https://github.com/michalwidera/retractordb/blob/v0.1.12/api/python/notebooks/j1_engine.ipynb), and [`colab_quickstart.ipynb`](https://github.com/michalwidera/retractordb/blob/v0.1.12/api/python/notebooks/colab_quickstart.ipynb).
+Select "RetractorDB wheel" in Jupyter. This registration intentionally changes user configuration; the local profile script below keeps its kernel inside the venv rather than registering it globally. The code repository's notebooks are [`j0_storage.ipynb`](https://github.com/michalwidera/retractordb/blob/v0.1.15/api/python/notebooks/j0_storage.ipynb), [`j1_engine.ipynb`](https://github.com/michalwidera/retractordb/blob/v0.1.15/api/python/notebooks/j1_engine.ipynb), and [`colab_quickstart.ipynb`](https://github.com/michalwidera/retractordb/blob/v0.1.15/api/python/notebooks/colab_quickstart.ipynb).
 
 ## Google Colab
 
 For a basic package installation in a fresh runtime, run this cell:
 
 ```python
-%pip install --only-binary=retractordb retractordb==0.1.12
+%pip install --only-binary=retractordb retractordb==0.1.15
 import retractordb._core
 print(retractordb._core.__file__)
 ```
 
-Open the full [`colab_quickstart.ipynb` in Colab](https://colab.research.google.com/github/michalwidera/retractordb/blob/v0.1.12/api/python/notebooks/colab_quickstart.ipynb). Its installation cell still requires a `.whl` file or direct URL, rather than a PyPI package name. Download a compatible wheel from release `v0.1.12`, upload it through the Files panel into `/content/`, and set `WHEEL` in the first code cell to its path; alternatively, use the wheel's GitHub Releases URL. Set `SOURCE_COMMIT` to the complete SHA from the build log. The notebook installs only the wheel with `--no-deps`, compares NumPy/torch versions before and after, measures download, installation and import separately, and saves `rdb-acceptance.json`.
+Open the full [`colab_quickstart.ipynb` in Colab](https://colab.research.google.com/github/michalwidera/retractordb/blob/v0.1.15/api/python/notebooks/colab_quickstart.ipynb). Its installation cell still requires a `.whl` file or direct URL, rather than a PyPI package name. Download a compatible wheel from release `v0.1.15`, upload it through the Files panel into `/content/`, and set `WHEEL` in the first code cell to its path; alternatively, use the wheel's GitHub Releases URL. Set `SOURCE_COMMIT` to the complete SHA from the build log. The notebook installs only the wheel with `--no-deps`, compares NumPy/torch versions before and after, measures download, installation and import separately, and saves `rdb-acceptance.json`.
 
 NumPy assertions verify the signal before and after training. Without torch, ML cells explicitly skip training; with torch they use CUDA when available or CPU. T4 uses fp16 with GradScaler; native bf16 is selected when the runtime reports support. Do not assume arbitrary GPUs have been accepted. Observe versions and restart requirements in each runtime; a local container does not establish Colab behavior. The [acceptance protocol](../appendices/notebook-acceptance.md) separates both kinds of evidence.
 
@@ -91,7 +91,7 @@ scripts/jupyter-env.sh user
 .venv-jupyter-user-cpu/bin/rdb-jupyter api/python/notebooks
 
 scripts/jupyter-env.sh user --wheel \
-  build/wheelhouse/retractordb-0.1.12-cp312-abi3-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl \
+  build/wheelhouse/retractordb-0.1.15-cp312-abi3-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl \
   --venv .venv-jupyter-wheel
 .venv-jupyter-wheel/bin/rdb-jupyter api/python/notebooks
 ```

@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="416" height="256" viewBox="0 0 416 256" role="img" aria-label="demo_plan">
+<title>demo_plan</title>
+<rect class="paper" x="0" y="0" width="416" height="256" fill="#FFFFFF"/>
+<g font-family="'DejaVu Sans Mono', monospace">
+<g class="tracks" fill="none" stroke="#101114" stroke-width="10" stroke-linecap="butt" stroke-linejoin="round">
+<path class="track" d="M56 80 H296"/>
+<path class="track" d="M296 80 H346"/>
+</g>
+<rect class="stamp" x="104" y="60" width="96" height="40" rx="20" fill="#FFFFFF" stroke="#101114" stroke-width="4"/>
+<path class="bundle" d="M207 62 L225 98" fill="none" stroke="#101114" stroke-width="5"/>
+<path class="cardstem" d="M296 106 V160" fill="none" stroke="#101114" stroke-width="3" stroke-linejoin="round"/>
+<rect class="card" x="232" y="160" width="128" height="72" rx="4" fill="#FFFFFF" stroke="#101114" stroke-width="3"/>
+<path class="card-rule" d="M232 192 H360" fill="none" stroke="#101114" stroke-width="2"/>
+<circle class="ephemeral" cx="56" cy="80" r="21" fill="#17A05C" stroke="#101114" stroke-width="10"/>
+<circle class="boundary" cx="296" cy="80" r="21" fill="#FFFFFF" stroke="#101114" stroke-width="10"/>
+<polygon class="sink" points="346,66 374,80 346,94" fill="#D33A2C"/>
+<text class="label" x="56" y="43" font-size="16" font-weight="600" text-anchor="middle" fill="#101114">src</text>
+<text class="label" x="273" y="127" font-size="16" font-weight="600" text-anchor="middle" fill="#101114">dst</text>
+<text class="stamp" x="152" y="86" font-size="16" font-weight="600" text-anchor="middle" fill="#101114">&#916; = 1/2</text>
+<text class="bundle" x="228" y="71" font-size="16" font-weight="600" fill="#101114">1</text>
+<text class="cardname" x="244" y="181" font-size="14" font-weight="600" fill="#101114">dst</text>
+<text class="carddelta" x="286" y="181" font-size="14" fill="#101114">&#916; = 1/2</text>
+<text class="cardtext" x="244" y="217" font-size="14" fill="#101114">a*2</text>
+</g>
+</svg>

@@ -1,11 +1,10 @@
 # Command-Line Options
 
-RetractorDB consists of three command-line tools, each playing a distinct role in the system's architecture:
+Choose a tool for your task. Each chapter lists its options and shows example commands.
 
-| Tool           | Role                                                                 |
-| -------------- | -------------------------------------------------------------------- |
-| `xretractor`   | Processing process: compiles RQL and executes one independent plan |
-| `xqry`         | Client: discovers or selects an instance and communicates through its IPC |
-| `xtrdb`        | Inspection tool: analyzes binary artifacts and metadata          |
-
-Each tool is described in its own subchapter.
+| Tool | Role |
+| --- | --- |
+| [`xretractor`](xretractor.md) | Compiles RQL queries and executes the processing plan. |
+| [`xqry`](xqry.md) | Discovers an instance or connects to a specified instance via IPC. |
+| [`xtrdb`](xtrdb.md) | Inspects binary artifacts and metadata. |
+| [`rql2svg`](rql2svg.md) | Draws the compiled RQL query plan as an SVG file. |

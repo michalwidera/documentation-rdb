@@ -2,7 +2,9 @@
 
 ## Installing a release on Linux
 
-The installer requires Bash, `curl`, `python3`, and `sha256sum`. It detects x86-64 and AArch64, selects a `retractordb-<version>-linux-<architecture>-portable.tar.gz` archive, and verifies its SHA-256 against the GitHub release asset's `digest` field. Before installation it checks the archive contents, ELF architecture, and whether all three programs can run. A system with an incompatible `glibc` or `libstdc++`, a musl-based distribution, or 32-bit ARM may require a separate source build.
+[Release 0.1.15](https://github.com/michalwidera/retractordb/releases/tag/v0.1.15) provides portable archives for x86-64 and ARM64 (AArch64) and a DEB package for x86-64 (`amd64`). Each package includes `xretractor`, `xqry`, `xtrdb`, and [`rql2svg`](../appendices/command-line-options/rql2svg.md), a new tool for drawing RQL query plans as SVG files.
+
+The installer requires Bash, `curl`, `python3`, and `sha256sum`. It detects x86-64 and AArch64, selects a `retractordb-<version>-linux-<architecture>-portable.tar.gz` archive, and verifies its SHA-256 against the GitHub release asset's `digest` field. Before installation it checks the archive contents, ELF architecture, and whether each program in the package can run. A system with an incompatible `glibc` or `libstdc++`, a musl-based distribution, or 32-bit ARM may require a separate source build.
 
 To check the releases available for the host architecture:
 
@@ -16,14 +18,14 @@ By default, the newest stable version with a matching archive is selected. Draft
 curl -fsSL https://retractordb.com/install.sh | bash -s -- install --user
 ```
 
-The `xretractor`, `xqry`, and `xtrdb` programs are available through links in `~/.local/bin`. If that directory is missing from `PATH`, add it to your shell configuration. The installer prints this advice but does not change the shell configuration itself.
+The installer creates links to the programs in `~/.local/bin`. If that directory is missing from `PATH`, add it to your shell configuration. The installer prints this advice and leaves the shell configuration unchanged.
 
-You can also download and inspect the script first:
+To review the script before installing a specific version, download it to the current directory.
 
 ```bash
 curl -fsSLO https://retractordb.com/install.sh
 less install.sh
-bash install.sh install --user
+bash install.sh install --version 0.1.15 --user
 ```
 
 ## System installation and the systemd service
@@ -47,9 +49,18 @@ Ways to deliver a plan to a running service are described in the [xretractor opt
 
 ## Upgrades, versions, status and removal
 
+Stop running instances before updating their binaries. Versions using different bus layouts have separate registries and do not provide shared collision checks for stream names or storage paths. The current layout is described in [Multiple Instances and the Bus](../data-processing-system-architecture/multiple-instances-and-bus.md).
+
+To upgrade a user installation to version 0.1.15 and check the links to all four programs, run the following commands. Omit `--version 0.1.15` to select the latest compatible stable release.
+
 ```bash
-curl -fsSL https://retractordb.com/install.sh | bash -s -- upgrade --user
+curl -fsSL https://retractordb.com/install.sh | bash -s -- upgrade --version 0.1.15 --user
 curl -fsSL https://retractordb.com/install.sh | bash -s -- status --user
+```
+
+To remove the user installation, run the separate `uninstall` command.
+
+```bash
 curl -fsSL https://retractordb.com/install.sh | bash -s -- uninstall --user
 ```
 
@@ -59,14 +70,12 @@ The installer stores programs in `<prefix>/lib/retractordb/versions/<version>` a
 
 An upgrade restarts the managed systemd service with the new binary. `uninstall` removes the programs and its own unit while preserving configuration, query files, and the service account. The installer does not take over binaries installed by another method in the same prefix; choose a separate prefix or keep using the original installation method.
 
-Stop running instances before updating their binaries. Versions using different bus layouts have separate registries and do not provide shared collision checks for stream names or storage paths. The current layout is described in [Multiple Instances and the Bus](../data-processing-system-architecture/multiple-instances-and-bus.md).
-
 ## DEB package
 
-For Debian or Ubuntu, download a DEB package matching the architecture from GitHub Releases and install it through apt. In the example below, `package.deb` denotes the downloaded file:
+On Debian or Ubuntu for x86-64, download [`retractordb-0.1.15-Linux.deb`](https://github.com/michalwidera/retractordb/releases/download/v0.1.15/retractordb-0.1.15-Linux.deb). Run the following command in the download directory. On ARM64, use the portable archive described above.
 
 ```bash
-sudo apt install ./package.deb
+sudo apt install ./retractordb-0.1.15-Linux.deb
 ```
 
 The package installs programs in `/usr/bin`, prepares configuration, and enables the service for the next system boot. To start it immediately:
@@ -84,7 +93,10 @@ Upgrade with `apt install ./<new-file>.deb` and remove with `sudo apt remove ret
 xretractor --build-info
 xqry -h
 xtrdb -h
+rql2svg --version
 ```
+
+In release 0.1.15 the last command prints `rql2svg 0.1.15`. For the manual, see `rql2svg/README.md`. Third-party notices are in `THIRD-PARTY-NOTICES.md`. Both paths are relative to `share/doc/retractordb/` in the portable archive or `/usr/share/doc/retractordb/` after DEB installation.
 
 `--build-info` shows the binary's optimizer flags without starting the engine. It does not replace testing your own plan. After installation, also check `command -v xretractor` to confirm that `PATH` selects the intended installation.
 

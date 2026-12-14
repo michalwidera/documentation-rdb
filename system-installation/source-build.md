@@ -12,6 +12,10 @@ scripts/buildrdb.sh conan ninja
 scripts/buildrdb.sh bashrc
 ```
 
+By default, CMake also builds [`rql2svg`](../appendices/command-line-options/rql2svg.md) (`RDB_RQL2SVG=ON`). The `scripts/buildrdb.sh toolchain` script installs the PyInstaller version specified in `tools/rql2svg/requirements-build.txt` into `~/.venv`. On Debian and Ubuntu it also installs the shared `libpythonX.Y` library if needed. The default CMake configuration fails if PyInstaller is missing.
+
+To omit `rql2svg` from a local build, pass `-DRDB_RQL2SVG=OFF` when configuring CMake. The `package-portable` target requires `RDB_RQL2SVG` to be enabled. The prebuilt `rql2svg` executable bundles its interpreter and runs without a separate Python installation.
+
 After adding `~/.local/bin` to `PATH`, refresh the shell, for example by opening a new terminal. To build and install Debug:
 
 ```bash
@@ -56,6 +60,8 @@ Before building, prepare the Command Line Tools (`xcode-select --install`), Home
 scripts/macos-build.sh
 scripts/macos-build.sh --sanitize
 ```
+
+`scripts/macos-build.sh` also checks the PyInstaller version in `~/.venv`. If you use `--no-install`, install the required version beforehand.
 
 The default run is Debug: configure, build, install, refresh the test copy, rebuild, run CTest, and run the separate `test-api` target. The log is written to `build/macos-build.log`. `--sanitize` enables AddressSanitizer and UndefinedBehaviorSanitizer. `--no-install` disables automatic tool installation, but still installs the built programs. `--skip-tests` skips tests while retaining installation. `scripts/macos-build.sh release` selects the Release configuration but does not perform the checks of the production `scripts/buildrdb.sh release` workflow.
 

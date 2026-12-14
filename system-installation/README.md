@@ -4,11 +4,13 @@ RetractorDB's primary deployment platform is Linux on x86-64 and ARM64 (AArch64)
 
 ## Choosing an installation method
 
+[Release 0.1.15](linux-releases.md) provides four command-line tools. Alongside `xretractor`, `xqry`, and `xtrdb`, it includes [`rql2svg`](../appendices/command-line-options/rql2svg.md) for drawing query plans. To run queries in Python, install the [PyPI package](python-jupyter.md).
+
 | Method | Use | Binary location |
 | --- | --- | --- |
 | Installer `install.sh --user` | Installation for the current user, without administrator privileges | `~/.local/bin` |
 | Installer `install.sh --system` | System-wide installation, optionally with a systemd service | `/usr/local/bin` |
-| DEB package | Debian or Ubuntu; managed through apt | `/usr/bin` |
+| DEB package | Debian or Ubuntu on x86-64 (`amd64`), managed through apt | `/usr/bin` |
 | Building from source | Development, testing, or your own release | `~/.local/bin` by default |
 
 The installer uses [GitHub Releases](https://github.com/michalwidera/retractordb/releases). A quick installation guide is also available on the [project website](https://retractordb.com/install/). The production-build contract and diagnostic variants are described in the [build appendix](../appendices/production-builds-and-research-variants.md).
