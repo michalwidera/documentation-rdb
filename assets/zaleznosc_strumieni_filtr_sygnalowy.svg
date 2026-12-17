@@ -11,7 +11,7 @@
 <!-- source -->
 <g id="node1" class="node">
 <title>source</title>
-<polygon fill="Skyblue" stroke="Black" points="26,-0.5 26,-60.25 141,-60.25 141,-0.5 26,-0.5"/>
+<polygon fill="PaleGreen" stroke="Black" points="26,-0.5 26,-60.25 141,-60.25 141,-0.5 26,-0.5"/>
 <text xml:space="preserve" text-anchor="middle" x="83.5" y="-42.95" font-family="Times,serif" font-size="14.00">source</text>
 <text xml:space="preserve" text-anchor="middle" x="83.5" y="-25.7" font-family="Times,serif" font-size="14.00">interval=1/50</text>
 <text xml:space="preserve" text-anchor="middle" x="83.5" y="-8.45" font-family="Times,serif" font-size="14.00">Declaration</text>

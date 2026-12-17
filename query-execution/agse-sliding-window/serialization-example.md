@@ -7,23 +7,23 @@ DECLARE a BYTE, b BYTE STREAM A, 1 TEXTFILE 'data3.txt'
 SELECT * STREAM str3 FROM A@(1,1)
 ```
 
-And let's prepare a file data3.txt with the following content:
+Create `data3.txt` with the following command.
 
-```
-$ seq 0 9 | paste - -
+```bash
+seq 0 9 | paste - - > data3.txt
 ```
 
-```
+The file contains five pairs of numbers, one pair per line, separated by a tab.
+
+```text
 0       1
 2       3
 4       5
 6       7
 8       9
-
-
 ```
 
-The last, empty line matters and is significant. After running xretractor qplan3.rql, and in a second window xqry -s str3, we'll see something like this:
+`TEXTFILE` reads whitespace-separated tokens. In the default looping mode it returns to the start at EOF regardless of the number of trailing newlines. No blank line is required. With zero, one, or two trailing `LF` characters, `-f -m 24` produces the same 22 bytes in `str3` (`0, 1, …, 9, 0, 1, …, 9, 0, 1`). Run `xretractor qplan3.rql` and then `xqry --null -s str3` in another terminal. The first value you see depends on when the client connects.
 
 ```
 $ xqry --null -s str3
@@ -47,7 +47,7 @@ $ xretractor -c qplan3.rql -f -p -d > out.dot && dot -Tsvg out.dot -o out.svg
 
 In the out.svg file we'll see the following query execution plan (Fig. 53):
 
-<figure><img src="../../assets/plan_zapytania_agse.png" alt=""><figcaption><p>Fig. 53. Query execution plan after AGSE compilation</p></figcaption></figure>
+<figure><img src="../../assets/plan_zapytania_agse.png" alt="The AGSE serialization result str3 (interval 1/2, BYTE field C_0) points to a source with interval 1/1 and two BYTE fields a and b."><figcaption><p>Fig. 53. Query execution plan after AGSE compilation</p></figcaption></figure>
 
 From a source stream, where data containing two bytes arrives every second, a data stream is created in which one byte appears every half second.
 
@@ -125,7 +125,7 @@ What's shown here is the most basic example of using the sliding-data-window ope
 
 The historical recording below shows serialization and field reversal; it does not include the `>1` phase alignment added above:
 
-<figure><img src="../../assets/agse-example.svg" alt=""><figcaption><p>Animation. Session recording of the AGSE serializer experiment</p></figcaption></figure>
+<figure><img src="../../assets/agse-example.svg" alt="A recorded tmux session demonstrates AGSE serialization and reversal of field order."><figcaption><p>Animation. Session recording of the AGSE serializer experiment</p></figcaption></figure>
 
 </div>
 

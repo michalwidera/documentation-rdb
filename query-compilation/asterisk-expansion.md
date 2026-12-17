@@ -1,8 +1,8 @@
 # Asterisk Expansion
 
-Everyone who has written SQL knows the magic `*` character in that language. Invoking a SELECT command with this argument expands the argument list based on the schemas of the tables produced by relational joins. I wanted to achieve something similar in RQL.
+In SQL, `SELECT *` expands the field list using the result schema. RQL uses `*` in a similar way. Consider the sum of two streams.
 
-The example uses the canonical declarations used throughout the chapter:
+The example uses the same declarations as the rest of the chapter.
 
 ```rql
 DECLARE a BYTE, b INTEGER STREAM core0, 0.1 TEXTFILE 'sensor_a.txt'
@@ -12,12 +12,20 @@ SELECT *         STREAM merged FROM core0 + core1
 SELECT merged[2] STREAM result FROM merged
 ```
 
-Let's compile it and see the effect:
+Save the example as `query.rql` and compile it to obtain the following plan.
+
+```bash
+$ xretractor -c query.rql
+```
 
 ```rasm
 {{#include ../regen/out/wildcard.txt}}
 ```
 
-The `*` symbol turned into four fields: `core0_0`, `core0_1`, `core1_2`, `core1_3`. Naming convention: source stream name + absolute position in the output schema. Field types determine the order - `core0` contributes BYTE and INTEGER at positions 0 and 1, `core1` contributes INTEGER and FLOAT at positions 2 and 3. Referring to `merged[2]` in the `result` query gets us a field of type INTEGER - third in order, the first field from `core1`.
+For `core0 + core1`, the compiler expands `*` into four fields in operand order. It copies the fields of `core0` (`BYTE` and `INTEGER`) followed by those of `core1` (`INTEGER` and `FLOAT`). Each field name combines the source name with its zero-based position in the output schema. The fields are `core0_0`, `core0_1`, `core1_2`, and `core1_3`. In the `result` query, `merged[2]` reads the first field of `core1`, of type `INTEGER`.
 
-> **_NOTE:_** The functionality described here is covered by the test: `Pattern3`, described in the appendix [Integration Tests](../appendices/integration-tests.md).
+Reverse the operands to `core1 + core0` and keep the rest of the query unchanged. Now `merged[2]` reads the first field of `core0`, of type `BYTE`. The field at that position in the combined schema determines the type.
+
+> **ℹ️ Info**
+>
+> The `Pattern3` scenario checks `SELECT *` expansion for a single source with an output file and retention. See [Integration Tests](../appendices/integration-tests.md).

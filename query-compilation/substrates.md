@@ -18,7 +18,11 @@ DECLARE e INTEGER STREAM core2, 0.3 TEXTFILE 'sensor_c.txt'
 SELECT merged[0] STREAM merged FROM (core0 # core1) + core2
 ```
 
-Compilation:
+Save the example as `query.rql` and compile it to obtain the following plan.
+
+```bash
+$ xretractor -c query.rql
+```
 
 ```rasm
 {{#include ../regen/out/substrate-hash.txt}}
@@ -297,11 +301,11 @@ Both queries require the sum `core0+core1` to be computed first.
 
 The `extractIntermediateStreams` phase creates a separate substrate for each query, producing two identical intermediate nodes in the graph (Fig. 37):
 
-<figure><img src="../assets/dedup_przed.svg" width="70%" alt=""><figcaption><p>Fig. 37. Graph before deduplication - two identical substrates summing core0+core1</p></figcaption></figure>
+<figure><img src="../assets/dedup_przed.svg" width="70%" alt="Before deduplication, str4 (origin 2) and str5 (origin 3) use separate identical STREAM_ADD_core0_core1 substrates over core0 and core1."><figcaption><p>Fig. 37. Graph before deduplication - two identical substrates summing core0+core1</p></figcaption></figure>
 
 Once `deduplicateSubstrats()` runs, one of the duplicates is removed and every `PUSH_STREAM` reference is repointed to the surviving node. A single shared substrate remains in the graph (Fig. 38):
 
-<figure><img src="../assets/dedup_po.svg" width="40%" alt=""><figcaption><p>Fig. 38. Graph after deduplication - one shared substrate, generated with: xretractor dedup.rql -c -d</p></figcaption></figure>
+<figure><img src="../assets/dedup_po.svg" width="40%" alt="After deduplication, str4 (origin 2) and str5 (origin 3) share a single STREAM_ADD_core0_core1 substrate over core0 and core1."><figcaption><p>Fig. 38. Graph after deduplication - one shared substrate, generated with: xretractor dedup.rql -c -d</p></figcaption></figure>
 
 The graph after deduplication is exactly what `xretractor -c -d` returns - the compiler always presents the result after all optimization phases.
 
@@ -319,7 +323,7 @@ SELECT str4[0] STREAM str4 FROM (core0+core1)>2
 
 Here, `extractIntermediateStreams` extracts a substrate `STREAM_ADD_core0_core1` for the expression `core0+core1`. Artifact `str4` depends on it (Fig. 39):
 
-<figure><img src="../assets/absorb_bez_mysum.svg" alt=""><figcaption><p>Fig. 39. Graph with the automatic substrate STREAM_ADD_core0_core1</p></figcaption></figure>
+<figure><img src="../assets/absorb_bez_mysum.svg" alt="Before absorption, str4 (origin 2) depends on an automatic STREAM_ADD_core0_core1 substrate over core0 and core1."><figcaption><p>Fig. 39. Graph with the automatic substrate STREAM_ADD_core0_core1</p></figcaption></figure>
 
 When the user adds an explicit stream declaration that is exactly the same sum:
 
@@ -329,7 +333,7 @@ SELECT * STREAM mysum FROM core0+core1
 
 the substrate `STREAM_ADD_core0_core1` satisfies every equivalence condition relative to `mysum` - identical interval, identical token program, identical field schema. The `deduplicateSubstrats()` phase removes the substrate and repoints every `PUSH_STREAM` reference to `mysum`. The substrate disappears from the graph entirely (Fig. 40):
 
-<figure><img src="../assets/absorb_z_mysum.svg" alt=""><figcaption><p>Fig. 40. Graph after adding SELECT * STREAM mysum FROM core0+core1 - the substrate replaced by an explicit stream</p></figcaption></figure>
+<figure><img src="../assets/absorb_z_mysum.svg" alt="After absorption, str4 (origin 2) depends on the explicit artifact mysum (interval 1/10), which replaces the automatic substrate."><figcaption><p>Fig. 40. Graph after adding SELECT * STREAM mysum FROM core0+core1 - the substrate replaced by an explicit stream</p></figcaption></figure>
 
 A side effect: `mysum` becomes a shared node - it serves both its own consumers and those that previously used the automatic substrate. In exchange, the user gains an explicit name for the intermediate results and can query them via `xqry`.
 

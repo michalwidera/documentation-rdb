@@ -9,7 +9,9 @@
       <item>RETENTION</item><item>retention</item>
       <item>FILE</item><item>file</item>
       <item>BINFILE</item><item>binfile</item>
+      <item>BFILE</item><item>bfile</item>
       <item>TEXTFILE</item><item>textfile</item>
+      <item>TFILE</item><item>tfile</item>
       <item>DEVICE</item><item>device</item>
       <item>STORAGE</item><item>storage</item>
       <item>ROTATION</item><item>rotation</item>
@@ -17,6 +19,7 @@
       <item>RULE</item><item>rule</item>
       <item>DISPOSABLE</item><item>disposable</item>
       <item>ONESHOT</item><item>oneshot</item>
+      <item>LOOP</item><item>loop</item>
       <item>HOLD</item><item>hold</item>
       <item>TIMEOUT</item><item>timeout</item>
       <item>VOLATILE</item><item>volatile</item>
@@ -36,13 +39,13 @@
       <item>NOT</item><item>not</item>
     </list>
     <list name="types">
-      <item>BYTE</item><item>Byte</item><item>byte</item>
-      <item>CHAR</item><item>Char</item><item>char</item>
-      <item>STRING</item><item>String</item><item>string</item>
-      <item>UINT</item><item>Uint</item><item>uint</item>
-      <item>INTEGER</item><item>Integer</item><item>integer</item>
-      <item>FLOAT</item><item>Float</item><item>float</item>
-      <item>DOUBLE</item><item>Double</item><item>double</item>
+      <item>BYTE</item><item>Byte</item>
+      <item>CHAR</item><item>Char</item>
+      <item>STRING</item><item>String</item>
+      <item>UINT</item><item>Uint</item>
+      <item>INTEGER</item><item>Integer</item><item>INT</item>
+      <item>FLOAT</item><item>Float</item>
+      <item>DOUBLE</item><item>Double</item>
       <item>RATIONAL</item><item>Rational</item>
     </list>
     <list name="profiles">
@@ -64,8 +67,9 @@
         <StringDetect attribute="Comment" context="Line Comment" String="//"/>
         <StringDetect attribute="Comment" context="Block Comment" String="/*"/>
         <DetectChar attribute="String" context="String" char="'"/>
-        <RegExpr attribute="Built-in" context="#stay" String="\b(?:sqrt|ceil|floor|abs|round|trunc|sin|cos|exp|tan|log2|log|isnull|null2zero|iszero|isnonzero|length|to_integer|to_float|to_double|to_string|int|real|str)\b(?=\s*\()" insensitive="true"/>
-        <RegExpr attribute="Built-in" context="#stay" String="\bfloat\b(?=\s*\()"/>
+        <RegExpr attribute="Built-in" context="#stay" String="(?:sqrt|ceil|floor|abs|round|trunc|sin|cos|exp|tan|log2|log|isnull|null2zero|iszero|isnonzero|length|to_integer|to_float|to_double|to_string|real|str)(?![A-Za-z_$0-9])(?=\s*\()" insensitive="true"/>
+        <RegExpr attribute="Built-in" context="#stay" String="(?!INT(?![A-Za-z_$0-9]))[Ii][Nn][Tt](?![A-Za-z_$0-9])(?=\s*\()"/>
+        <RegExpr attribute="Built-in" context="#stay" String="(?!FLOAT(?![A-Za-z_$0-9])|Float(?![A-Za-z_$0-9]))[Ff][Ll][Oo][Aa][Tt](?![A-Za-z_$0-9])(?=\s*\()"/>
         <!-- LET/VAR declaration names and their shared ?NAME reference (#440, #531). -->
         <RegExpr attribute="Keyword" context="Let Name" firstNonSpace="true" String="(?:LET|let|VAR|var)(?=\s+[A-Za-z][A-Za-z_0-9]*(?![A-Za-z_$0-9]))"/>
         <RegExpr attribute="Named Constant" context="#stay" String="\?[A-Za-z][A-Za-z_0-9]*(?![A-Za-z_$0-9])"/>
@@ -73,10 +77,11 @@
         <keyword attribute="Data Type" context="#stay" String="types"/>
         <keyword attribute="Constant" context="#stay" String="profiles"/>
         <keyword attribute="Built-in" context="#stay" String="aggregators"/>
-        <RegExpr attribute="Number" context="#stay" String="\b[0-9]+/[0-9]+\b"/>
-        <RegExpr attribute="Number" context="#stay" String="(?:\b[0-9]+(?:\.[0-9]*)?|\B\.[0-9]+)E[+-]?[0-9]+\b"/>
-        <RegExpr attribute="Number" context="#stay" String="(?:\b[0-9]+\.[0-9]*|\B\.[0-9]+)"/>
-        <Int attribute="Number" context="#stay"/>
+        <RegExpr attribute="Number" context="#stay" String="[0-9]+/[0-9]+(?![A-Za-z_$0-9])"/>
+        <RegExpr attribute="Number" context="#stay" String="(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)E[+-]?[0-9]+(?![A-Za-z_$0-9])"/>
+        <RegExpr attribute="Number" context="#stay" String="(?:[0-9]+\.[0-9]*|\.[0-9]+)(?![A-Za-z_$0-9])"/>
+        <RegExpr attribute="Number" context="#stay" String="[0-9]+(?![A-Za-z_$0-9])"/>
+        <RegExpr attribute="Normal Text" context="#stay" String="[A-Za-z][A-Za-z_$0-9]*"/>
         <StringDetect attribute="Keyword" context="#stay" String="!="/>
         <StringDetect attribute="Keyword" context="#stay" String="&gt;="/>
         <StringDetect attribute="Keyword" context="#stay" String="&lt;="/>

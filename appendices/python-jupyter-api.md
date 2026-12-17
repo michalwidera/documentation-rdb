@@ -61,7 +61,7 @@ Eight records produce eight slots and logical time 4 at interval 1/2. Records, a
 | `Engine(storage_dir="", lock_dir="", config="")` | A separate instance and Memory Store; a private temporary directory by default |
 | `compile(rql, until_eof=True)` | Closes the previous plan, then parses, compiles and constructs a new model |
 | `step()` | Returns the executed slot index starting at 0, or `None` after end of input |
-| `run(slots=None)` | Returns slots executed by this call; without a budget, runs until EOF |
+| `run(slots=None)` | Returns the number of slots executed by this call. Without a budget it runs to EOF if `until_eof=True` and at least one source lacks `LOOP`. |
 | `has_plan`, `failed`, `end_of_input` | Plan presence, a latched slot failure and end of input |
 | `slots_done`, `time` | Total executed slots and exact logical time as `Fraction` |
 | `storage_dir` | Effective plan directory, or the default directory without a plan |
@@ -71,7 +71,9 @@ Eight records produce eight slots and logical time 4 at interval 1/2. Records, a
 | `rows(stream, first=None, count=None)` | Iterator of copied records, starting at the oldest retained record by default |
 | `close()`, `with Engine() as engine` | Closes the plan and releases resources; ordinary close is idempotent |
 
-The default `until_eof=True` stops after the slot in which the first declared source runs dry. `until_eof=False` allows sources to wrap at EOF. A declaration with [`LOOP`](../query-language-construction/declare-command-read-options.md#loop) wraps also under `until_eof=True` and does not end the plan. A plan without an ending input needs a budget such as `run(slots=8)` or interruption. A slot is not a record count for every stream: streams can have different intervals and delayed starts.
+The default `until_eof=True` forces `ONESHOT` on declared sources without `LOOP`. After the slot in which the first such source runs dry, `end_of_input` becomes `True` and the next `step()` returns `None`. A source with [`LOOP`](../query-language-construction/declare-command-read-options.md#loop) keeps wrapping even with `until_eof=True`. If all sources loop, use a budget such as `run(slots=8)`, interrupt execution, or let the plan reach its time horizon.
+
+With `until_eof=False`, files wrap unless they explicitly specify `ONESHOT`, which yields `None`/`NULL` after EOF. In either case, EOF neither sets `end_of_input` nor ends `run()`. `Engine.compile()` rejects `DEVICE` sources with `CompileError`. A slot can produce different record counts for different streams because intervals and startup delays vary.
 
 A failed recompilation also closes the previous plan; refusal does not restore it. After K2/K3, fix the request and compile again. Failure inside a slot latches `failed`; subsequent `step()` repeats the failure class until recompilation. Existing results can remain readable after K4. K1 additionally taints the module until interpreter restart.
 
@@ -167,7 +169,7 @@ CPU/DLPack does not pin engine buffers or provide pinned host memory for CUDA. C
 
 ## Embedded-plan limits
 
-`compile()` refuses DUMP, SYSTEM, `:ROTATION` and DEVICE sources as `CompileError`: they require service state or execution phases that Engine lacks. A missing input gives the `IOError` described above. Python push ingest and mobile targets are unavailable. The complete service and its configuration remain the responsibility of `xretractor`.
+`compile()` refuses DUMP, SYSTEM, the `ROTATION` directive (identified as `:ROTATION` in the diagnostic) and DEVICE sources as `CompileError`: they require service state or execution phases that Engine lacks. A missing input gives the `IOError` described above. Python push ingest and mobile targets are unavailable. The complete service and its configuration remain the responsibility of `xretractor`.
 
 The embedded engine uses the same [timeline horizon](../query-execution/query-tree-traversal-algorithm.md#timeline-horizon). Attempting a slot past the horizon raises `ConfigError` and sets `failed`. Automatic epoch restart is an `xretractor` option.
 

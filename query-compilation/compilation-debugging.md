@@ -92,7 +92,7 @@ Run [`rql2svg`](../appendices/command-line-options/rql2svg.md) from release 0.1.
 rql2svg query.rql --cards --outfile plan.svg
 ```
 
-[![Query plan. The + operator combines core0 and core1 into merged, which feeds result. A separate track shows core2.](../assets/rql2svg-debug.svg)](../assets/rql2svg-debug.svg)
+<figure><a href="../assets/rql2svg-debug.svg"><img src="../assets/rql2svg-debug.svg" alt="The + operator combines core0 and core1 into merged, which feeds result. A separate path shows core2."></a><figcaption><p>Query plan for <code>query.rql</code> generated with <code>rql2svg --cards</code></p></figcaption></figure>
 
 Click the drawing to open the full-size SVG. To the left of `merged`, the `+` sign represents the `STREAM_ADD` instruction and `W = 1` corresponds to `tail=1`. The `result` card shows that the query selects the same pair of fields twice. Stream `core2` follows a separate track because no `SELECT` uses it.
 
@@ -112,10 +112,11 @@ Available flags that modify the DOT output:
 | `-f`  | `--fields`      | show stream fields in the graph nodes |
 | `-t`  | `--tags`        | show individual field programs (requires `-f`) |
 | `-s`  | `--streamprogs` | show stack-instruction sequences in the nodes |
-| `-u`  | `--rules`       | show RULE rules |
+| `-u`  | `--rules`        | show `RULE` statements |
+| `-i`  | `--hideruleprog` | hide the rule condition program (with `-u`) |
 | `-p`  | `--transparent` | transparent background - for embedding in documents |
 
-The graph shows dependencies between streams as edges directed from sources to results. Substrates have a different color than streams explicitly defined by the user. See [Dependency Tree Construction](dependency-tree-construction.md).
+Each edge points from a result to a stream it depends on, as in `result -> merged -> core0`. The graph colors `BINFILE` declarations blue (`Skyblue`), `TEXTFILE` cream (`#FFF2CC`), `DEVICE` light green (`PaleGreen`), substrates brown (`Sienna`), and explicit output streams gray (`Gray`). See [Dependency Tree Construction](dependency-tree-construction.md).
 
 DOT output is produced only after **successful compilation**. `-d` does not show a partial graph of a refused plan. Invoke `dot` through `&&`, as above, so a compilation refusal does not lead to processing an empty or incomplete file.
 

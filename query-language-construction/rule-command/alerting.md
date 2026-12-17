@@ -4,7 +4,7 @@ By alerting we mean the process of processing current data and having the system
 
 > **_NOTE:_** The functionality described here is covered by the tests: `issue42_rule`, described in the appendix [Integration Tests](../../appendices/integration-tests.md).
 
-The presentation of the RULE command's syntax on page 24 already touches on this functionality. In this chapter I would like to explain in more detail how this solution works.
+The [`RULE` syntax](../rule-command.md#rule-command-syntax) introduces this feature. Here I would like to explain how it works.
 
 To build an example demonstrating how alerting works, let's create the following query file - query.rql:
 
@@ -33,7 +33,7 @@ dot -Tpng out.dot -o out.png
 
 Viewing the resulting out.png file, we will see something like this (Fig. 9):
 
-<figure><img src="../../assets/zaleznosc_obiektow_alarmowania.png" alt=""><figcaption><p>Fig. 9. Dependency between objects when using alerting</p></figcaption></figure>
+<figure><img src="../../assets/zaleznosc_obiektow_alarmowania.png" alt="Artifact str4 points to core0. Both have interval 1/1. A red line connects str4 to the light blue regulation1 rule node with the DO SYSTEM action."><figcaption><p>Fig. 9. Dependency between objects when using alerting</p></figcaption></figure>
 
 The image shows the relationship between the processes responsible for artifacts, alerting, and ephemerides. It should equally be possible to attach the process responsible for alerting to a substrate.
 
@@ -50,6 +50,6 @@ dot -Tpng out.dot -o out.png
 
 The output file looks as follows (Fig. 10):
 
-<figure><img src="../../assets/warunek_uruchomienia_alarmowania.png" alt=""><figcaption><p>Fig. 10. Code responsible for the alerting trigger condition.</p></figcaption></figure>
+<figure><img src="../../assets/warunek_uruchomienia_alarmowania.png" alt="The condition program for regulation1 compares str4[0] with 20 and 23 using PUSH_ID, PUSH_VAL, and CMP_EQUAL twice, then combines the results with OR."><figcaption><p>Fig. 10. Code responsible for the alerting trigger condition.</p></figcaption></figure>
 
 In its final form, this condition must evaluate to an expression representing true or false.

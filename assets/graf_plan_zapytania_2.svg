@@ -21,7 +21,7 @@
 <!-- core1 -->
 <g id="node2" class="node">
 <title>core1</title>
-<polygon fill="Skyblue" stroke="Black" points="236.88,-0.5 236.88,-60.25 415.88,-60.25 415.88,-0.5 236.88,-0.5"/>
+<polygon fill="PaleGreen" stroke="Black" points="236.88,-0.5 236.88,-60.25 415.88,-60.25 415.88,-0.5 236.88,-0.5"/>
 <text xml:space="preserve" text-anchor="middle" x="289.88" y="-42.95" font-family="Times,serif" font-size="14.00">core1</text>
 <text xml:space="preserve" text-anchor="middle" x="289.88" y="-25.7" font-family="Times,serif" font-size="14.00">interval=1/5</text>
 <text xml:space="preserve" text-anchor="middle" x="289.88" y="-8.45" font-family="Times,serif" font-size="14.00">Declaration</text>

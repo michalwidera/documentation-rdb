@@ -62,7 +62,11 @@ Preflight does not reserve paths for future operations. A directory or permissio
 | `writer left after ... bytes ... incomplete record dropped` | The producer closed the device partway through a record; that fragment is discarded. | Write complete binary records matching the schema and check producer errors and short writes. |
 | `awaitRecords: poll failed ... no further wait in this slot` | There is no further device wait in this slot; their accessors determine data availability. | Check the system cause and device descriptors. Increasing the timeout does not repair a `poll` error. |
 
-End of file with `--until-eof` is a normal termination at the first exhausted source. Without that option files loop; an empty looping text file gives a read error and NULL records. Waiting for an operator's startup tail can mean no emission rather than a failure. A NULL result, such as division by zero, is also not itself a process-stopping error. Distinguish it from a returned `EvalError`.
+With `--until-eof` (`-u`), the first declared source without `LOOP` to run out of data ends the run normally. The option forces `ONESHOT` only on these sources, including ad hoc declarations. Files marked `LOOP` keep wrapping. If all sources specify `LOOP`, the run continues until the `-m` limit, an external stop, or the time horizon. A `DEVICE` source rejects `LOOP`. With `-u` or explicit `ONESHOT` it is exhausted at the first end of data after at least one byte has arrived. With `-u` the check precedes the slot, so no stream receives a synthetic `NULL` record beyond EOF.
+
+Without `-u`, files loop by default. Explicit `ONESHOT` returns `NULL` records after EOF and leaves the process running. An empty looping `TEXTFILE` returns `EIO` and `NULL` records without marking the source as exhausted. With `ONESHOT`, including `-u` without `LOOP`, the first read exhausts the empty file. See [Read Options](../query-language-construction/declare-command-read-options.md#loop).
+
+An operator can remain silent during its startup tail. A `NULL` result, for example after division by zero, does not by itself stop the process. Distinguish it from a returned `EvalError`.
 
 ## Computation errors and internal state
 

@@ -12,12 +12,12 @@ Every example is complete - it includes a problem description, the RQL query des
 
   The example covers:
 
-  - designing filter coefficients in GNU Octave (the Remez algorithm, the `remez()` method),
-  - transferring the coefficients into a text file and loading them as a `DECLARE` stream,
-  - implementing discrete convolution as a set of `SELECT` queries using the sliding-window `@` operator and expansion of the `_` symbol,
-  - real-time visualization of the filtering process using `xqry` and `gnuplot`.
+  - designing an order-24 filter with `remez` in GNU Octave's `signal` package for a sampling rate of 50 Hz, a 0–2 Hz passband, and a 5–25 Hz stopband,
+  - scaling the 25 coefficients by 32767, rounding down, and writing one `INTEGER[25]` record to `filterremez.txt` for a looping `TEXTFILE` source,
+  - convolving samples from `DEVICE '/dev/urandom'` with the filter using `source@(1,25)`, `[_]`, and `SUMC`, then restoring the gain with `int(output[0]/32767)`,
+  - plotting the input and output in real time with `xretractor`, `xqry`, and `gnuplot` and inspecting the plan with Graphviz.
 
-  The result is a working system that filters a pseudo-random signal (50 Hz) down to the 0–2 Hz band, observed live while xretractor is running.
+  The live plot shows how the filter smooths a pseudorandom input sampled at 50 Hz. The example explains how to keep coefficients constant across file boundaries and compares the gain with that in the older screenshots.
 
 - **[ECG Signal Analysis (MIT-BIH)](ecg-visualization-mit-bih.md)**
 
@@ -25,12 +25,12 @@ Every example is complete - it includes a problem description, the RQL query des
 
   The example covers:
 
-  - data preparation: converting MIT-BIH recordings (WFDB format) into text files compatible with RetractorDB,
-  - implementing the five-stage Pan-Tompkins algorithm in RQL: band-pass filter → differentiation → squaring → moving-window integration → threshold detection,
-  - visualizing the ECG signal and the QRS-detection result in a gnuplot window (RTL mode - newest samples on the right),
-  - interpreting the results: RR-interval readings, identifying arrhythmia episodes in MIT-BIH record 205.
+  - using Python 3 and `examples/ecg/build.sh` (`mitbih2rdb.py`) to convert MIT-BIH record 205 (format 212, `205.hea` and `205.dat`) into `rec205` (little-endian `int32`, `BINFILE`), `rec205.desc`, and `rec205-replay.rql`, then generating the `TEXTFILE` inputs `bp_coef.txt` and `d_coef.txt` with `gen_bp_coef.py` and `gen_d_coef.py`,
+  - implementing a five-stage pipeline based on Pan–Tompkins for the `MLII` channel in `rec205-detect.rql`. A 25-tap FIR filter feeds a differentiating FIR filter, followed by squaring and scaling by `/1000`, integration over 30 samples, and adaptive thresholding based on a 180-sample average. The queries convert reducer results with `int(...)`,
+  - plotting both ECG channels (`MLII` and `V1`) and the detection signal in `detect_out` with the newest samples on the right. The `ninja ecg` and `ninja ecg-detect-qrs` targets use `xretractor`, `xqry`, `scripts/xplot.sh`, and `gnuplot`,
+  - estimating RR intervals from `detect_out`. Classifying PVC, VT, or APC requires comparison with the `205.atr` annotations or additional processing stages.
 
-  The result is a working QRS detector processing a two-channel ECG signal (MLII + V1) at 360 Hz, implemented entirely with RQL queries, with no specialized libraries.
+  The RQL detector processes `MLII` from a two-channel recording sampled at 360 Hz and displays its output alongside both raw channels without specialized DSP libraries.
 
 - **[Candlestick Chart (OHLC)](candlestick-chart-ohlc.md)**
 

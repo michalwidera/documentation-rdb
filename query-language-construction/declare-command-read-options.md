@@ -10,13 +10,13 @@ DECLARE field type STREAM name, rate BINFILE | TEXTFILE source
     [HOLD]
 ```
 
-The directives are independent and can be combined freely, with one exception: `LOOP` and `ONESHOT` exclude each other. They apply to replayed files (`BINFILE`, `TEXTFILE`). The live source `DEVICE` takes only `ONESHOT` of them, with the meaning described below - see the [matrix](#options-and-source-kinds-matrix) at the end of the chapter. The read deadline of `DEVICE` is set by the separate `TIMEOUT` clause, described in the [DECLARE Command](declare-command.md#reading-a-device-source-and-timeout) chapter.
+The directives are independent and can be combined in the order shown above, with one exception: `LOOP` and `ONESHOT` exclude each other. They apply to replayed files (`BINFILE`, `TEXTFILE`). The live source `DEVICE` takes only `ONESHOT` of them, with the meaning described below - see the [matrix](#options-and-source-kinds-matrix) at the end of the chapter. The read deadline of `DEVICE` is set by the separate `TIMEOUT` clause, described in the [DECLARE Command](declare-command.md#reading-a-device-source-and-timeout) chapter.
 
 ## ONESHOT
 
-Without `ONESHOT`, a file is read in an infinite loop - once the end of the file is reached, the read position returns to the beginning. `ONESHOT` disables the loop: the file is read exactly once, and once exhausted the stream returns records with every field marked `NULL`. The record bytes are zeroed, but the null markers distinguish missing data from a numeric zero. Exhausting the file neither ends the process nor deletes the file.
+Without `ONESHOT` or `--until-eof`, a file is read in an infinite loop - once the end of the file is reached, the read position returns to the beginning. `ONESHOT` disables the loop: the file is read exactly once, and once exhausted the stream returns records with every field marked `NULL`. The record bytes are zeroed, but the null markers distinguish missing data from a numeric zero. Without `--until-eof`, exhausting the file neither ends the process nor deletes the file.
 
-An empty looped `TEXTFILE` provides no record even after rewinding. Starting with the first read, the accessor returns `EIO` with zeroed bytes and every field marked `NULL`; it does not mark the source as exhausted. The service treats this absence as a `NULL` record rather than an `ONESHOT` end of file. Without looping, missing tokens in the final record become `NULL`, while fields already read retain their values. `ut_facctxtsrc` guards these cases.
+An empty looped `TEXTFILE` provides no record even after rewinding. Starting with the first read, the accessor returns `EIO` with zeroed bytes and every field marked `NULL`; it does not mark the source as exhausted. The service treats this absence as a `NULL` record rather than an `ONESHOT` end of file. With `ONESHOT` (including `--until-eof` without `LOOP`), the first read of an empty `TEXTFILE` marks the source as exhausted, provides a `NULL` record, and returns `EXIT_SUCCESS`. With `-u` the run ends after the first slot. Without looping, missing tokens in the final record become `NULL`, while fields already read retain their values. `ut_facctxtsrc` guards these cases.
 
 For a read failure handled with a `NULL` record, `SourceBuffer` logs `Read failure from declared source` only on the first such failure of that source. Later slots do not repeat the message. This is a `WARN` message, compiled out in `Release`; `ut_sourceBuffer` guards the rule.
 
@@ -45,7 +45,7 @@ DECLARE MLII INT, V1 INT STREAM ecg, 1/360 BFILE 'rec205'
 DECLARE bp_coef INT[25] STREAM bpf, 1 TFILE 'bp_coef.txt' LOOP
 ```
 
-Use case: constants stored in a file, such as one-record filter coefficients. Without `LOOP`, an `xretractor -u` run of such a plan ends after the first period of the coefficient stream (here after 1 s), not at the end of the signal. With `LOOP`, the coefficients are reread and the run ends when the `rec205` recording is exhausted. When every declaration of the plan has `LOOP`, `-u` has nothing to exhaust and the run lasts until the `-m` limit.
+A file containing one record of filter coefficients is a useful example. Without `LOOP`, `xretractor -u` would stop after the first period of the coefficient stream (1 s here). With `LOOP` it rereads the coefficients until the recording `rec205` ends. If all declarations specify `LOOP`, no source can trigger `-u`. Processing continues until the `-m` limit, an operator stop (a keypress without `-k` or a signal), or the time horizon.
 
 The same rule applies to a declaration added by an Ad Hoc query to a service started with `--until-eof`, and to the engine embedded in Python when the plan was compiled with `until_eof=True` (the default of `compile()`, see [Python and Jupyter API](../appendices/python-jupyter-api.md)).
 
@@ -92,4 +92,4 @@ Use case: keeping the start of a recording until it is first needed, e.g. on use
 
 `DEVICE` with `DISPOSABLE` or `HOLD` is a compile error naming the stream and the option, e.g. `DECLARE s: DEVICE does not take HOLD`; `LOOP` has its own message, given in [LOOP](#loop). The reasons: holding the reads does not stop the producer, it only builds up a backlog, and `DISPOSABLE` would delete the path of the device or FIFO, whose lifecycle does not belong to the reader. `ONESHOT` on `DEVICE` does not rewind a file, it only marks the end of data - see [ONESHOT](#oneshot).
 
-The deprecated `FILE` form resolved as `DEVICE` (a `/dev/...` path) behaves the same: it refuses `DISPOSABLE` and `HOLD` and accepts `ONESHOT` - see [Deprecated FILE form](declare-command.md#deprecated-file-form).
+The deprecated `FILE` form resolved as `DEVICE` (a `/dev/...` path) behaves the same: it refuses `DISPOSABLE`, `LOOP`, and `HOLD` and accepts `ONESHOT` - see [Deprecated FILE form](declare-command.md#deprecated-file-form).

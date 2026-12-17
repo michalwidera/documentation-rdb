@@ -13,7 +13,7 @@ The algebraic expression C=A+B creates a data stream with fields C(a<sub>1</sub>
 
 To interleave a data stream, sets A and B should have the same data schema. Let's assume, then, that there is a stream D(d<sub>1</sub> int),1 - arriving, like stream A, once per second.
 
-The algebraic expression E=B#D creates the stream: E(e<sub>1</sub> int),⅓. The rate ⅓ comes from the formula (1\*½)/(1+½). You will find this formula in the definition of the interleaving operation.
+Interleaving `E = B # D` produces a stream E with one int field e<sub>1</sub>. The [definition of interleaving](algebra-of-regular-time-series.md) gives an interval of (½·1)/(½+1) = ⅓ s.
 
 For streams defined this way, the following expression is still valid:
 
@@ -25,7 +25,7 @@ And such expressions may appear as valid, with respect to the developed time-ser
 
 ## Further examples
 
-Continuing with the streams defined above, A(a<sub>1</sub> int, a<sub>2</sub> int),1, B(b<sub>1</sub> int),½ and D(d<sub>1</sub> int),1, and the output streams C=A+B and E=B#D - below is a further set of valid algebraic expressions. Equivalents of all these expressions appear in FROM clauses of queries in the system's integration tests, and are verified on every build of the project.
+In the following examples I use the same streams A, B, and D and the results `C = A + B` and `E = B # D`. At the end of the chapter I match these expressions to the `FROM` clauses in integration tests.
 
 Interleaving the result of an interleave:
 
@@ -33,7 +33,7 @@ Interleaving the result of an interleave:
 G=E#D
 ```
 
-Stream E has rate ⅓, stream D has rate 1, both share the same schema with a single int field. The interleaving formula gives a rate of (⅓·1)/(⅓+1)=¼, so G(g<sub>1</sub> int),¼. The result of one operation is a fully valid stream and can be the argument of the next one.
+E and D each have one int field, with intervals of ⅓ s and 1 s respectively. The interleaving formula gives G an interval of (⅓·1)/(⅓+1) = ¼ s. The result of one operation is itself a stream and can serve as an operand of the next.
 
 Sum of three streams:
 
@@ -50,16 +50,16 @@ I=D+((A+B)>1)
 J=(B>1)#D
 ```
 
-Shifting a sequence does not change the stream's rate - it only changes data access by a given number of samples. Therefore I has rate min(1,½)=½, and J - just like E - has rate ⅓.
+Shifting a sequence changes which sample we read and preserves the stream interval. Thus I has an interval of min(1,½) = ½ s and J has the same interval as E, namely ⅓ s.
 
 De-interleaving:
 
 ```
-K=E&1
-L=E%½
+K = E & 1
+L = E % 1/2
 ```
 
-The right-hand argument of the de-interleaving operators is a rational number, not a stream. Substituting into the de-interleaving formulas: K has rate (⅓·1)/|⅓−1|=½ - left-hand de-interleaving recovers stream B from the interleave E. Similarly L has rate (⅓·½)/|⅓−½|=1 - right-hand de-interleaving recovers stream D. De-interleaving is the inverse of interleaving, just as division is the inverse of multiplication.
+To recover the left component B, supply the interval of the right component D after `&`. K reproduces the records of B at intervals of (⅓·1)/(1−⅓) = ½ s. To recover D, supply the interval of B after `%`. L reproduces D at intervals of (⅓·½)/(½−⅓) = 1 s. Both arguments exceed the interval of E, which is ⅓ s.
 
 Difference:
 
@@ -67,7 +67,7 @@ Difference:
 M=C-1
 ```
 
-Difference is the inverse operation to sum - it extracts, from the joined stream C, the component indicated by the rational number on the right-hand side of the operator.
+The sum `C = A + B` has an interval of ½ s. With a target interval of 1 s, the difference selects records 0, 2, 4, … of C. Each record of M retains all three fields. The first two fields reproduce successive records of A, and the third contains every other record of B. To recover A alone, select only the first two fields in `SELECT`.
 
 Aggregation and serialization:
 
@@ -84,7 +84,7 @@ All of the above forms can be combined into arbitrarily complex expressions - li
 
 ## Coverage of examples in integration tests
 
-Each of the expression forms cited has a counterpart in the RetractorDB repository's shared `test/IntegrationTest` directory, executed on every project build:
+These examples come from `test/IntegrationTest` in the RetractorDB repository. Stream names and intervals may differ in the tests.
 
 | Expression from this chapter | Form in the test | Integration test |
 |---|---|---|
@@ -94,10 +94,10 @@ Each of the expression forms cited has a counterpart in the RetractorDB reposito
 | H=A+B+D (multi-argument sum) | `s1+s2+s3`, `s1+s2+s3+s4` | `IntegrationTest/issue167_triarg` |
 | I=D+((A+B)>1) | `s3+((s1+s2)>1)` | `IntegrationTest/issue167_dedup_cascaded` |
 | J=(B>1)#D and (B#D)>1 | `(core1>1)#core2`, `(core1#core2)>1` | `IntegrationTest/subquery` |
-| K=E&1, L=E%½ (de-interleaving) | `core0&1.5`, `core0%4` | `IntegrationTest/Data` (all-operators) |
+| `K=E&1`, `L=E%1/2` (de-interleaving) | `c&1/8`, `c%1/16` after `sa#sb` | `IntegrationTest/deinterleave_roundtrip` |
 | M=C−1 (difference) | `core0-1/2` | `IntegrationTest/Data` (all-operators) |
 | shift of a sum, as in F | `(s1+s2)>1`, `(core0+core1)>5` | `IntegrationTest/issue167_dedup_field_names`, `IntegrationTest/issue56_timeshift` |
 | N=A@(1,4), P=A@(1,−4), R=A@(2,2) | `core1@(1,4)`, `core1@(1,-4)`, `core1@(2,2)` | `IntegrationTest/agse1` (further hop/width variants: `agse2`, `agse3`) |
 | S=(A@(2,2))@(1,1) (cascaded Agse) | `signalText3@(1,1)` | `IntegrationTest/agse1` |
 
-The tests compare query execution results against pattern files, so the expressions above are verified not only syntactically, but also in terms of the values and rates of the resulting streams.
+What each test verifies depends on the scenario. For example, `subquery` compares the plan listing and DOT graph with reference files. The `deinterleave_roundtrip` test runs the plan, checks the interleaved records against the expected sequence, and compares each recovered stream with a prefix of its input.

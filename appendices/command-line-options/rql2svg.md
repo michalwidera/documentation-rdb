@@ -17,7 +17,7 @@ rql2svg demo/plan.rql --cards --outfile plan.svg
 
 Open `plan.svg` in a browser. The green circle marks the source `src`. The interval `Δ = 1/2` means one sample every half second. The card below `dst` shows the expression `a*2`, which doubles the input value. The output keeps the same interval.
 
-![Plan from source src to output dst with interval 1/2 and a field card showing a*2](../../assets/rql2svg-plan.svg)
+<figure><img src="../../assets/rql2svg-plan.svg" alt="The green source src feeds dst at an interval of 1/2. The field card shows a*2."><figcaption><p>Query plan for <code>demo/plan.rql</code> generated with <code>rql2svg --cards</code></p></figcaption></figure>
 
 In the [example with three sources](../../query-compilation/compilation-debugging.md#query-plan-as-svg), compare the drawing with the text plan to see which streams feed the result.
 

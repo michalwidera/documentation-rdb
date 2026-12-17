@@ -2,9 +2,9 @@
 
 Starting the data-processing process and analyzing the diagram shown in Fig. 14, we can identify the following flow - Fig. 28:
 
-<figure><img src="../assets/schemat_przeplywu_przetwarzanie.svg" width="100%" alt=""><figcaption><p>Fig. 28. Control-flow diagram of the processing workflow</p></figcaption></figure>
+<figure><img src="../assets/schemat_przeplywu_przetwarzanie.svg" width="100%" alt="xretractor (1) reads RQL, files, and devices, writes artifacts, and sends live data via xqry (N) to gnuplot and netcat."><figcaption><p>Fig. 28. Control-flow diagram of the processing workflow</p></figcaption></figure>
 
-To carry out the processing, we'll need to prepare data and build a data-processing chain. As input to this chain we'll use a prepared query-plan file, and we'll prepare a binary file with data. We'll build a process that processes the data and displays the results.
+We will prepare a query plan and a text file containing the input data. The second input is the device `/dev/urandom`. We will then run the plan and display the results.
 
 We'll change the source query.rql file to the following:
 
@@ -35,9 +35,9 @@ $ seq 20 28 > datafile1.txt
 
 The file will contain consecutive numbers from 20 to 28.
 
-A look at the query execution plan gives us the picture in Fig. 29:
+Figure 29 shows the execution plan.
 
-<figure><img src="../assets/graf_plan_zapytania_2.svg" width="100%" alt=""><figcaption><p>Fig. 29. Graphical representation of query plan 2</p></figcaption></figure>
+<figure><img src="../assets/graf_plan_zapytania_2.svg" width="100%" alt="Artifact str1 (interval 1/10, tail 1) uses STREAM_ADD on text source core0 (1/10) and device core1 (1/5) to compute two integer fields."><figcaption><p>Fig. 29. Graphical representation of query plan 2</p></figcaption></figure>
 
 Once we've prepared the data file, we can start the compilation and data-processing process. We do this by running the following command:
 
@@ -74,7 +74,7 @@ $ xqry -s str1
 27 28
 ```
 
-The first column contains the sequence of numbers - exactly as we entered them into the datafile1.txt file. The second column contains the result of processing. A value taken from the pseudo-random number generator, divided by 20, is added - the second column flows along beneath the first.
+The first column repeats the numbers we wrote to `datafile1.txt`. To produce the second column, the query takes a pseudorandom `BYTE` (0–255), divides it by 20 using integer division, and adds the result (0–12) to the first column. The second trace therefore lies above the first or coincides with it when the increment is zero.
 
 How can we see this graphically? I suggest running the following command:
 
@@ -84,9 +84,9 @@ $ xqry -s str1 -p 50,50 | gnuplot
 
 The following window will appear on screen, with data streaming in live:
 
-<figure><img src="../assets/gnuplot_dane_realtime.png" alt=""><figcaption><p>Fig. 30. Snapshot of the gnuplot window showing incoming data</p></figcaption></figure>
+<figure><img src="../assets/gnuplot_dane_realtime.png" alt="The red sawtooth str1-0 ranges from 20 to 28. The irregular blue trace str1-1 runs above it."><figcaption><p>Fig. 30. Snapshot of the gnuplot window showing incoming data</p></figcaption></figure>
 
-In Fig. 30 we see what the data represented numerically looks like. The sawtooth shape is the first column; the irregular shape wrapping around the sawtooth is the second column. The figure shows a static snapshot - but in the actual window, this data streams in and the picture updates continuously.
+In Fig. 30 the first column forms a sawtooth and the second traces an irregular curve along its upper edge. The snapshot captures a single frame of a plot that updates continuously as new data arrive.
 
 A typical way to send data outside the machine on which xretractor and xqry are running is to use the command:
 
@@ -117,4 +117,4 @@ After issuing this command, the xretractor process will shut down and interrupt 
 
 A recording of the process shown on screen (Fig. 31) looks as follows:
 
-<figure><img src="../assets/simple-record.gif" width="100%" data-pdf-width="58%" alt=""><figcaption><p>Fig. 31. Recording of real-time data processing</p></figcaption></figure>
+<figure><img src="../assets/simple-record.gif" width="100%" data-pdf-width="58%" alt="Live gnuplot animation of the red str1-0 sawtooth and the blue str1-1 signal above it."><figcaption><p>Fig. 31. Recording of real-time data processing</p></figcaption></figure>

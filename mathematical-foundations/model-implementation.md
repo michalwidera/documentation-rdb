@@ -1,49 +1,46 @@
 # Model Implementation
 
-The developed algebra equations were first implemented in Python. This is, to my knowledge, the most effective way to model and numerically verify hypotheses. Each operator was implemented inside a separate function. Operations are carried out on rational variables (the Fraction library). Results are presented as bounded arrays. In the final implementation, however, these operators operate on infinite data structures.
+I first implemented the algebraic equations in Python. It is the most effective way I know to model and test hypotheses numerically. For rational arithmetic I used the `Fraction` type from the `fractions` module. We only need short prefixes of the streams here. To make the origin of each record easy to see, I use numbers for A and letters for B.
 
 ### Interleaving operation
 
-Let's start by building the interleaving operation:
+Let us start with two streams with equal intervals. The `hash` function builds the first 20 records of the interleave. The variable `j` counts how many records we have taken from A before step `i`.
 
 **Source code**
 
 ```python
-# Interleaving (hash) operation on two lists with given steps (delta).
 from fractions import Fraction
-from math import floor, ceil
+from math import floor
 
 A = range(1, 24)
 deltaA = Fraction(1, 2)
-B = list(map(chr, range(ord('a'), ord('z')+1)))
+B = list("abcdefghijklmnopqrstuvwxyz")
 deltaB = Fraction(1, 2)
 
-def hash(A: list, deltaA: Fraction, B: list, deltaB: Fraction):
-  result = []
-  delta = deltaB / (deltaA + deltaB)
-  for i in range(0, 20):
-      if floor(i*delta) == floor((i+1)*delta):
-          result.append(B[i-int(floor((i+1)*delta))])
-      else:
-          result.append(A[int(floor(i*delta))])
-  deltaC = (deltaA*deltaB)/(deltaA+deltaB)
-  return result, deltaC
-  
+def hash(A, deltaA, B, deltaB):
+    z = deltaB / (deltaA + deltaB)
+    C = []
+    for i in range(20):
+        j = floor(i * z)
+        if j == floor((i + 1) * z):
+            C.append(B[i - j])
+        else:
+            C.append(A[j])
+    return C, deltaA * deltaB / (deltaA + deltaB)
+
 def main():
-    print("A:", A[0:10], " deltaA:", deltaA)
-    print("B:", B[0:10], " deltaB:", deltaB)
-    hash_result1, delta_hash1 = hash(A, deltaA, B, deltaB)
-    hash_result2, delta_hash2 = hash(B, deltaB, A, deltaA)
-    print("Hash(A,B):", hash_result1[0:10], " deltaHash:", delta_hash1)
-    print("Hash(B,A):", hash_result2[0:10], " deltaHash:", delta_hash2)
+    print("A:", A[:10], "deltaA:", deltaA)
+    print("B:", B[:10], "deltaB:", deltaB)
+    C, deltaC = hash(A, deltaA, B, deltaB)
+    D, deltaD = hash(B, deltaB, A, deltaA)
+    print("Hash(A,B):", C[:10], "deltaHash:", deltaC)
+    print("Hash(B,A):", D[:10], "deltaHash:", deltaD)
 
 if __name__ == '__main__':
     main()
 ```
 
----
-
-**Run output**
+**Output**
 
 ```
 $ python hash.py
@@ -53,130 +50,136 @@ Hash(A,B): ['a', 1, 'b', 2, 'c', 3, 'd', 4, 'e', 5] deltaHash: 1/4
 Hash(B,A): [1, 'a', 2, 'b', 3, 'c', 4, 'd', 5, 'e'] deltaHash: 1/4
 ```
 
-
-Running the code prints the input data A and B, along with the results of the operations A#B and B#A. As you can see, the interleaving operation is not commutative.
+The first record comes from the right operand. Swapping the operands preserves the output interval but changes the record order. Interleaving is therefore noncommutative.
 
 ### De-interleaving operation
 
-The de-interleaving operation requires implementing two complementary operations.
+With equal intervals we could simply select every other record. Now change only `deltaB` to `Fraction(1)`. In `C = A # B` each letter is followed by two numbers. The first six numbers occur at indices 1, 2, 4, 5, 7, 8 and the first six letters at 0, 3, 6, 9, 12, 15.
 
-**Source code - even**
+You can run the following programs independently. Each builds the same interleave and checks whether [de-interleaving](algebra-of-regular-time-series.md) recovers the first six records and the interval of the selected component.
+
+**Left de-interleaving (`&`, `Div`)**
+
+To recover A, pass the interval of B to `Div`. We use it and the interval of C to calculate `deltaA`. The ceiling function gives us the offset into C.
 
 ```python
-# De-interleaving (dehash) operation, even.
 from fractions import Fraction
-from math import floor, ceil
+from math import ceil, floor
 
 A = range(1, 24)
 deltaA = Fraction(1, 2)
-B = list(map(chr, range(ord('a'), ord('z')+1)))
-deltaB = Fraction(1, 2)
+B = list("abcdefghijklmnopqrstuvwxyz")
+deltaB = Fraction(1)
 
-def hash(A: list, deltaA: Fraction, B: list, deltaB: Fraction):
-  result = []
-  delta = deltaB / (deltaA + deltaB)
-  for i in range(0, 20):
-      if floor(i*delta) == floor((i+1)*delta):
-          result.append(B[i-int(floor((i+1)*delta))])
-      else:
-          result.append(A[int(floor(i*delta))])
-  deltaC = (deltaA*deltaB)/(deltaA+deltaB)
-  return result, deltaC
+def hash(A, deltaA, B, deltaB):
+    z = deltaB / (deltaA + deltaB)
+    C = []
+    for i in range(20):
+        j = floor(i * z)
+        if j == floor((i + 1) * z):
+            C.append(B[i - j])
+        else:
+            C.append(A[j])
+    return C, deltaA * deltaB / (deltaA + deltaB)
 
-def dehasheven(C: list, deltaC: Fraction, deltaA: Fraction):
-
-  result = []
-  deltaB = deltaA*deltaC / (deltaA - deltaC)
-
-  for i in range(0, 6):
-      result.append(C[i+int(ceil((i+1)*deltaA/deltaB))])
-  return result, deltaB
+def Div(C, deltaC, deltaB):
+    if not 0 < deltaC < deltaB:
+        raise ValueError("Required: 0 < deltaC < deltaB")
+    deltaA = deltaC * deltaB / (deltaB - deltaC)
+    result = [C[i + ceil((i + 1) * deltaA / deltaB)] for i in range(6)]
+    return result, deltaA
 
 def main():
-    hash_result, delta_hash = hash(B, deltaB, A, deltaA)
-    print("Hash(A,B):", hash_result[0:10], " deltaHash:", delta_hash)
-    mod_result, delta_mod = dehasheven(hash_result, delta_hash, deltaA)
-    print("Mod(Hash):", mod_result[0:10], " deltaMod:", delta_mod)
+    C, deltaC = hash(A, deltaA, B, deltaB)
+    result, deltaDiv = Div(C, deltaC, deltaB)
+    print("Hash(A,B):", C[:10], "deltaHash:", deltaC)
+    print("Div(Hash):", result, "deltaDiv:", deltaDiv)
+    assert result == list(A[:6]) and deltaDiv == deltaA
 
 if __name__ == '__main__':
     main()
 ```
 
----
-
-**result - even**
+**Output**
 
 ```
-$ python dehash_even.py
-Hash(A,B): [1, 'a', 2, 'b', 3, 'c', 4, 'd', 5, 'e'] deltaHash: 1/4
-Mod(Hash): ['a', 'b', 'c', 'd', 'e', 'f'] deltaMod: 1/2
+$ python dehash_div.py
+Hash(A,B): ['a', 1, 2, 'b', 3, 4, 'c', 5, 6, 'd'] deltaHash: 1/3
+Div(Hash): [1, 2, 3, 4, 5, 6] deltaDiv: 1/2
 ```
 
----
+**Right de-interleaving (`%`, `Mod`)**
 
-**Source code - odd**
+To recover B, pass the interval of A to `Mod`. This time we calculate `deltaB` and use the floor function to find the offset into C.
 
 ```python
-# De-interleaving (dehash) operation, odd.
 from fractions import Fraction
-from math import floor, ceil
+from math import floor
 
 A = range(1, 24)
 deltaA = Fraction(1, 2)
-B = list(map(chr, range(ord('a'), ord('z')+1)))
-deltaB = Fraction(1, 2)
+B = list("abcdefghijklmnopqrstuvwxyz")
+deltaB = Fraction(1)
 
-def hash(A: list, deltaA: Fraction, B: list, deltaB: Fraction):
-  result = []
-  delta = deltaB / (deltaA + deltaB)
-  for i in range(0, 20):
-      if floor(i*delta) == floor((i+1)*delta):
-          result.append(B[i-int(floor((i+1)*delta))])
-      else:
-          result.append(A[int(floor(i*delta))])
-  deltaC = (deltaA*deltaB)/(deltaA+deltaB)
-  return result, deltaC
+def hash(A, deltaA, B, deltaB):
+    z = deltaB / (deltaA + deltaB)
+    C = []
+    for i in range(20):
+        j = floor(i * z)
+        if j == floor((i + 1) * z):
+            C.append(B[i - j])
+        else:
+            C.append(A[j])
+    return C, deltaA * deltaB / (deltaA + deltaB)
 
-def dehashodd(C: list, deltaC: Fraction, deltaB: Fraction):
-
-  result = []
-  deltaA = deltaB*deltaC / (deltaB - deltaC)
-
-  for i in range(0, 6):
-      result.append(C[i+int(i*deltaB/deltaA)])
-  return result, deltaA
+def Mod(C, deltaC, deltaA):
+    if not 0 < deltaC < deltaA:
+        raise ValueError("Required: 0 < deltaC < deltaA")
+    deltaB = deltaC * deltaA / (deltaA - deltaC)
+    result = [C[i + floor(i * deltaB / deltaA)] for i in range(6)]
+    return result, deltaB
 
 def main():
-    hash_result, delta_hash = hash(B, deltaB, A, deltaA)
-    print("Hash(A,B):", hash_result[0:10], " deltaHash:", delta_hash)
-    div_result, delta_div = dehashodd(hash_result, delta_hash, deltaB)    
-    print("Div(Hash):", div_result[0:10], " deltaDiv:", delta_div)
+    C, deltaC = hash(A, deltaA, B, deltaB)
+    result, deltaMod = Mod(C, deltaC, deltaA)
+    print("Hash(A,B):", C[:10], "deltaHash:", deltaC)
+    print("Mod(Hash):", result, "deltaMod:", deltaMod)
+    assert result == B[:6] and deltaMod == deltaB
 
 if __name__ == '__main__':
     main()
 ```
 
----
-
-**result - odd**
+**Output**
 
 ```
-$ python dehash_odd.py
-Hash(A,B): [1, 'a', 2, 'b', 3, 'c', 4, 'd', 5, 'e']  deltaHash: 1/4
-Div(Hash): [1, 2, 3, 4, 5, 6]  deltaDiv: 1/2
+$ python dehash_mod.py
+Hash(A,B): ['a', 1, 2, 'b', 3, 4, 'c', 5, 6, 'd'] deltaHash: 1/3
+Mod(Hash): ['a', 'b', 'c', 'd', 'e', 'f'] deltaMod: 1
 ```
 
+**When is the first record available?**
 
-This code first joins two streams and then extracts the source data back out.
+The scripts compute values and intervals. In the plan, record \\(n\\) becomes available at time \\((n+1+W)\Delta\\), where \\(\Delta\\) is the output interval and \\(W\\) is the [startup tail](operator-tails-and-observability.md#tails-of-phase-operators) in output slots. Assume both sources start at index 0 and have zero tails.
+
+In all three cases, `Div` recovers the interval of A and `Mod` that of B. The last two columns give the time of the first record from each component.
+
+| A and B intervals [s] | C interval [s] | Tails of C, `Div`, `Mod` | First `Div` record [s] | First `Mod` record [s] |
+|---|---|---|---|---|
+| 1/2, 1/2 | 1/4 | 1, 1, 0 | 1 | 1/2 |
+| 1/2, 1 | 1/3 | 2, 2, 0 | 3/2 | 1 |
+| 1, 1/2 | 1/3 | 1, 1, 1 | 2 | 1 |
+
+In the second row, `Mod` reads the letter `'a'` from position 0 in C after (0 + 1 + 2)·⅓ s = 1 s. The number `1` occupies position 1 in C and becomes available after (1 + 1 + 2)·⅓ s = 4/3 s. Since `Div` has an interval of ½ s, it can first emit this number at 3/2 s. It emits no record in either of the preceding slots.
 
 ### Sum operation
 
-Summation joins two data streams arriving at different rates.
+The sum joins records at the rate of the faster stream. In this example each letter appears in two consecutive output records.
 
 **Source code**
 
 ```python
-# Summation operation on two lists with given steps (delta).
+# Sum of two lists with given intervals (delta).
 from fractions import Fraction
 from math import floor, ceil
 
@@ -207,7 +210,7 @@ if __name__ == '__main__':
 
 ---
 
-**result**
+**Output**
 
 ```
 $  python sum.py
@@ -219,12 +222,12 @@ Sum: ['1a', '2a', '3b', '4b', '5c', '6c', '7d', '8d', '9e', '10e']  deltaSum: 1/
 
 ### Difference operation
 
-The complementary operation to sum is the difference operation.
+Let us see which records of the sum the difference selects for each input interval.
 
 **Source code**
 
 ```python
-# Difference (diff) operation on two lists with given steps (delta).
+# Difference (diff) for the sum of two lists with given intervals (delta).
 from fractions import Fraction
 from math import floor, ceil
 
@@ -266,7 +269,7 @@ if __name__ == '__main__':
 
 ---
 
-**result**
+**Output**
 
 ```
 $ python diff.py
@@ -275,15 +278,11 @@ Diff(Sum): ['1a', '2a', '3b', '4b', '5c', '6c', '7d', '8d', '9e', '10e']  deltaD
 Diff(Sum, slower): ['1a', '3b', '5c', '7d', '9e', '11f', '13g', '15h', '17i', '19j']  deltaDiff: 1
 ```
 
-The `diff` function takes the target interval as `deltaA`, while `deltaB` is the interval of the join's other component. The input `C` has interval `min(deltaA, deltaB)`. The result must return the target interval even when it is larger than the input interval: the second example selects every other record and has interval 1, rather than 1/2. Difference selects whole join records; it does not remove the other component's fields.
+The `diff` function takes the target interval as `deltaA` and the interval of the other component as `deltaB`. Its input C has interval `min(deltaA, deltaB)`. The function must return the target interval even when it exceeds the input interval. The second example selects every other record, so its interval is 1 s. The difference keeps every field of each selected record.
 
 
 ### Source code
 
-Historical model scripts are available in the project repository under `/examples/python-model/`. The listings above show the corrected difference function and its interval convention.
+The [`examples/python-model/`](https://github.com/michalwidera/retractordb/tree/master/examples/python-model) directory contains earlier versions of these scripts. To reproduce the de-interleaving and difference results, save the code above under the filenames shown in the commands.
 
-A JavaScript implementation can be tested directly on the site:
-
-[https://retractordb.com/assets/interlace.html](https://retractordb.com/assets/interlace.html)
-
-[https://retractordb.com/assets/sum.html](https://retractordb.com/assets/sum.html)
+You can also try [interleaving](https://retractordb.com/assets/interlace.html) and [summation](https://retractordb.com/assets/sum.html) in JavaScript in your browser.

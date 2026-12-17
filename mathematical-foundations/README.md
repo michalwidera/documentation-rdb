@@ -29,7 +29,7 @@ _{n=1}^{\infty }=\left\lfloor q\right\rfloor ,\left\lfloor 2q\right\rfloor
 
 partition the set of positive integers.
 
-<figure><img src="../assets/zbiory_rozlaczne_beatya.png" alt=""><figcaption><p>Fig. 1. Graphical representation of the concept of disjoint sets</p></figcaption></figure>
+<figure><img src="../assets/zbiory_rozlaczne_beatya.png" alt="A whole circle on the left corresponds to two disjoint, complementary parts on the right."><figcaption><p>Fig. 1. Graphical representation of the concept of disjoint sets</p></figcaption></figure>
 
 Each positive integer therefore belongs to exactly one of these sequences (Fig. 1). The condition relating p and q ensures both disjointness and complete coverage of the set.
 
@@ -77,13 +77,13 @@ These sequences partition the set ℕ if and only if the following five conditio
 \alpha ^{\prime }+\beta ^{\prime }=0
 \\]
 
-<p align="center">and</p>
+<p style="text-align: center">and</p>
 
 \\[
 k\alpha +\alpha ^{\prime }\not\in \mathbb{Z}
 \\]
 
-<p align="center">for</p>
+<p style="text-align: center">for</p>
 
 \\[
 2\leq k\in \mathbb{N}
@@ -95,7 +95,7 @@ k\alpha +\alpha ^{\prime }\not\in \mathbb{Z}
 \frac{1}{q}\leq \alpha +\alpha ^{\prime }
 \\]
 
-<p align="center">and</p>
+<p style="text-align: center">and</p>
 
 \\[
 \left\lceil q\alpha ^{\prime }\right\rceil +\left\lceil q\beta ^{\prime}\right\rceil =1

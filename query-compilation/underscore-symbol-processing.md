@@ -13,7 +13,11 @@ DECLARE c INTEGER, d FLOAT  STREAM core1, 0.2 TEXTFILE 'sensor_b.txt'
 SELECT core0[_] * core1[_] STREAM scaled FROM core0 + core1
 ```
 
-After compiling:
+Save the example as `query.rql` and compile it to obtain the following plan.
+
+```bash
+$ xretractor -c query.rql
+```
 
 ```rasm
 {{#include ../regen/out/underscore.txt}}

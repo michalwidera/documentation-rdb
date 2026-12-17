@@ -12,7 +12,7 @@ The remaining arrows represent data flows that depend on the specific process be
 
 Each process on the diagram is additionally labeled with the number of continuous processes of that kind maintained in the system. The historical label "1" next to xretractor describes the one plan instance shown in the figure, not the current host-wide limit. Named instances can run concurrently; exactly one may act as the service in the default host namespace. The `xrdbbus` bus enforces separation of their resources. The xtrdb program does not maintain a continuous process: it reads data, returns a result, and exits, or runs interactively. The xqry process is labeled "N" because several clients can connect to each xretractor instance.
 
-<figure><img src="../assets/przeplyw_danych_i_sterowania.svg" width="100%" alt=""><figcaption><p>Fig. 14. Data and control flow</p></figcaption></figure>
+<figure><img src="../assets/przeplyw_danych_i_sterowania.svg" width="100%" alt="RQL and input data feed xretractor (1). Clients xqry (N) deliver live data to gnuplot, netcat, and applications. xtrdb (0) reads artifacts. Diagnostic output goes to a text plan and Graphviz."><figcaption><p>Fig. 14. Data and control flow</p></figcaption></figure>
 
 ## Stopping xretractor
 

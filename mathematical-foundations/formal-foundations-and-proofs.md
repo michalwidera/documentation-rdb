@@ -79,7 +79,7 @@ The operators introduced in the query language have their formal counterparts. T
 | Sum | Σ | `+` |
 | Difference | δ | `-` |
 | Interleaving | φ | `#` |
-| De-interleaving and its complement | Θ, ∼Θ | `&` , `%` |
+| Left and right de-interleaving | Θ, ∼Θ | `&`, `%` |
 | Aggregation and serialization (AGSE) | Ψ | `@` |
 | Shift | τ | `>` |
 
@@ -88,18 +88,32 @@ For the proofs to be self-contained, I restate two definitions I will refer to d
 **Interleaving** φ(A, B) produces an output stream whose successive tuples are determined by the rule:
 
 \\[
-c_{n}= \left\\{ \begin{array}{cc} b_{n-\left\lfloor n z \right\rfloor } & \left\lfloor n z \right\rfloor = \left\lfloor \left( n+1\right) z \right\rfloor \\\\ a_{\left\lfloor n z \right\rfloor } & \left\lfloor n z \right\rfloor \neq \left\lfloor \left( n+1\right) z \right\rfloor \end{array} \right. , \ z = \frac{\Delta _{b}}{\Delta _{a}+\Delta _{b}}, \ \Delta _{c}=\frac{\Delta _{a}\Delta _{b}}{\Delta _{a}+\Delta _{b}}
+c_n=\left\\{
+\begin{array}{cc}
+b_{n-\lfloor nz\rfloor} & \lfloor nz\rfloor = \lfloor(n+1)z\rfloor \\\\
+a_{\lfloor nz\rfloor} & \lfloor nz\rfloor \ne \lfloor(n+1)z\rfloor
+\end{array}
+\right. ,\qquad z=\frac{\Delta_b}{\Delta_a+\Delta_b},\qquad
+\Delta_c=\frac{\Delta_a\Delta_b}{\Delta_a+\Delta_b}.
 \\]
 
-**De-interleaving** is defined by two complementary formulas - operator Θ, which recovers the original stream, and operator ∼Θ, which determines the "remainder" of the de-interleaving:
+Two complementary formulas describe **de-interleaving** \\(C=\varphi(A,B)\\). Operator Θ (`&`) takes \\(\Delta_b\\) and recovers the left component A.
 
 \\[
-a_{n} = c_{n+ \left\lceil \frac{(n+1)\Delta _{a}}{\Delta _{b}} \right\rceil },\ \Delta _{a}=\frac{\Delta _{c}\Delta _{b}}{\left\vert \Delta _{c}-\Delta _{b}\right\vert }
+a_n=c_{n+\left\lceil (n+1)\Delta_a/\Delta_b\right\rceil},\qquad
+\Delta_a=\frac{\Delta_c\Delta_b}{\Delta_b-\Delta_c},\qquad
+0<\Delta_c<\Delta_b.
 \\]
 
+Operator ∼Θ (`%`) takes \\(\Delta_a\\) and recovers the right component B, called the residue below.
+
 \\[
-b_{n} = c_{n+\left\lfloor \frac{n\Delta_{b}}{\Delta_{a}}\right\rfloor},\ \Delta_{b}=\frac{\Delta_{c}\Delta_{a}}{\left\vert \Delta_{c}-\Delta_{a}\right\vert }
+b_n=c_{n+\left\lfloor n\Delta_b/\Delta_a\right\rfloor},\qquad
+\Delta_b=\frac{\Delta_c\Delta_a}{\Delta_a-\Delta_c},\qquad
+0<\Delta_c<\Delta_a.
 \\]
+
+Invertibility applies to record sequences and their intervals. We determine [when records become available](operator-tails-and-observability.md#tails-of-phase-operators) separately for each output.
 
 ## Theorem 1: interleaving guarantees set coverage
 
@@ -126,7 +140,7 @@ The theorem connects both sample-selection sequences in de-interleaving to Beatt
 
 > **✅ Note**
 >
-> **Theorem.** Let a, b ∈ ℕ<sub>>0</sub> represent the rational ratio of the rates of the component streams, ∆<sub>a</sub>/∆<sub>b</sub> = a/b. Both tuple-selection sequences describing the de-interleaving operation are - up to the index alignment shown in the proof - a special case of Beatty sequences satisfying the postulates of Fraenkel's theorem for rational parameters. Consequently they partition the set ℕ₀ := ℕ ∪ {0}, i.e. the index set of the interleaved stream, and de-interleaving exactly inverts interleaving using rational-number arithmetic alone.
+> **Theorem.** Let positive integers a and b represent the ratio of the component intervals \\(\Delta_a/\Delta_b=a/b\\). Up to the index alignment shown in the proof, both tuple-selection sequences are Beatty sequences satisfying Fraenkel's postulates for rational parameters. They therefore partition ℕ₀ := ℕ ∪ {0}, the set of indices of the interleaved stream. De-interleaving exactly inverts interleaving using rational arithmetic alone.
 
 
 **Proof - part one (reduction to Beatty form).** The tuple-selection sequence for the de-interleaving residue (operator ∼Θ) has the form:
@@ -213,15 +227,17 @@ If n·a/b ∈ ℤ, then ⌈n·a/b⌉ = n·a/b, and since 0 < gcd(a,b)/b < 1:
 
 which again gives the identity being proved.
 
-Both selection sequences describing the de-interleaving operation are therefore - up to the unit reindexing from part two - Beatty sequences satisfying Fraenkel's postulates for rational parameters: the pair B(a/(a+b), 0) and B(b/(a+b), gcd(a,b)/(a+b)) partitions the set ℕ, and together with the initial residue term 0 from part one - the set ℕ₀, the full index set of the interleaved stream. The recovered stream and the residue are therefore exact. ∎
+Up to the unit shift in part two, both selection sequences are thus Beatty sequences satisfying Fraenkel's postulates for rational parameters. The pair B(a/(a+b), 0) and B(b/(a+b), gcd(a,b)/(a+b)) partitions ℕ. Including the initial residue term 0 from part one gives a partition of ℕ₀, the full index set of the interleaved stream.
+
+It remains to identify which part of this partition corresponds to which component. The first \\(k\\) records of the interleave contain \\(\lfloor kz\rfloor\\) records from A. To include \\(a_n\\), we need at least \\(n+1\\) records from A. The smallest such \\(k\\) is \\(\lceil(n+1)/z\rceil\\). Counting from zero, \\(a_n\\) therefore occupies position \\(\lceil(n+1)/z\rceil-1=n+\lceil(n+1)a/b\rceil\\). This is precisely the index given by Θ. Operator ∼Θ selects the remaining positions, which by Theorem 1 contain all the records of B in order. ∎
 
 > **✅ Note**
 >
-> **Corollary (exact invertibility over the rationals).** For streams with rational rates, the operators Θ and ∼Θ recover the component streams of φ(A, B) exactly (bit for bit): no tuple is lost, duplicated, or reordered relative to its component stream. The pair (φ; Θ, ∼Θ) therefore behaves like multiplication and division, and the pair (Σ; δ) like addition and subtraction, on the set of regular time series.
+> **Corollary (exact invertibility over the rationals).** For positive rational intervals, Θ selects all tuples of A in order from φ(A, B), and ∼Θ selects all tuples of B in order. Each tuple returns to its position in its original sequence. In Lean, `recover_original` and `recover_residue` establish these results, combined in `deinterleave_inverts_interleave`.
 
 > **⚠️ Warning**
 >
-> The practical takeaway from this proof: the implementation must never leave the domain of rational numbers, not even momentarily. An implicit cast of an intermediate result to a floating-point number breaks the assumptions of the theorem above. Materialization into floating-point form must be deferred until an explicit application of the floor or ceiling operation.
+> Keep index calculations exact through the floor or ceiling operation. Rounding the quotient to a floating-point number can change the selected index. The `Div` and `Mod` functions in `SOperations.hpp` use integer arithmetic for these calculations.
 
 
 ## Operator properties used in optimization
@@ -353,7 +369,7 @@ where \\(\operatorname{Obs}\\) is the value part of the observation (interval, l
 
 *Interval.* Both sides arise from the same interleave, so both have \\(\Delta_c=\Delta_a\Delta_b/(\Delta_a+\Delta_b)\\).
 
-*Auxiliary step.* From i·∆<sub>a</sub> = k·∆<sub>b</sub> it follows that
+*Auxiliary step.* The assumption \\(i\Delta_a=k\Delta_b\\) gives
 
 \\[
 \frac{i\Delta_a}{\Delta_c}

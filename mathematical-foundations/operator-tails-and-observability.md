@@ -98,7 +98,7 @@ O_{\operatorname{AGSE}}
 =\left\lceil\frac{O_S F+\lvert L\rvert-1}{k}\right\rceil
 \\]
 
-Availability is governed by the newest field, which lies in record \\(\lfloor nk/F\rfloor\\). Substituting \\(r_n=(nk)\bmod F\\), the availability condition for every \\(n\\) becomes \\(W\ge\bigl(F(1+W_S)-r_n\bigr)/k-1\\). The residues \\(r_n\\) run through multiples of \\(\gcd(F,k)\\) periodically, so the minimum \\(r_n=0\\) is attained regardless of the index at which the stream starts. Hence
+Availability is governed by the newest field, which lies in record \\(\lfloor nk/F\rfloor\\). Substituting \\(r_n=(nk)\bmod F\\), the availability condition for every \\(n\\) becomes \\(W\ge\bigl(F(1+W_S)-r_n\bigr)/k-1\\). The residues \\(r_n\\) run through multiples of \\(\gcd(F,k)\\) periodically, so the minimum \\(r_n=0\\) is attained for any starting index \\(n\\) of the stream. Hence
 
 \\[
 W_{\operatorname{AGSE}}

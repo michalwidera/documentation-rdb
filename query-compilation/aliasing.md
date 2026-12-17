@@ -15,7 +15,11 @@ STREAM merged \
 FROM core0 + core1
 ```
 
-After compilation we get:
+Save the example as `query.rql` and compile it to obtain the following plan.
+
+```bash
+$ xretractor -c query.rql
+```
 
 ```rasm
 {{#include ../regen/out/alias.txt}}

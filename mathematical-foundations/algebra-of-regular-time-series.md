@@ -30,47 +30,41 @@ The operations that can be performed on such a data set are defined as follows:
 * sequence shift
 * aggregation and serialization
 
-The interleaving operation involves two different data streams.
-
-We define it as follows:
+We write `#` for interleaving two streams A and B. For positive intervals \\(\Delta_a\\) and \\(\Delta_b\\), we define `C = A # B` by the equation
 
 \\[
-c_{n}=\left\\{ 
+c_n=\left\\{
 \begin{array}{cc}
-b_{n-\left\lfloor n z \right\rfloor } & \left\lfloor n z
-\right\rfloor =\left\lfloor \left( n+1\right) z \right\rfloor \\\\ 
-a_{\left\lfloor n z \right\rfloor } & \left\lfloor n z \right\rfloor
-\neq \left\lfloor \left( n+1\right) z \right\rfloor%
-\end{array}%
-\right. , z =\frac{\Delta _{b}}{\Delta _{a}+\Delta _{b}},\Delta _{c}=%
-\frac{\Delta _{a}\Delta _{b}}{\Delta _{a}+\Delta _{b}}
+b_{n-\lfloor nz\rfloor} & \lfloor nz\rfloor = \lfloor(n+1)z\rfloor \\\\
+a_{\lfloor nz\rfloor} & \lfloor nz\rfloor \ne \lfloor(n+1)z\rfloor
+\end{array}
+\right. ,\qquad z=\frac{\Delta_b}{\Delta_a+\Delta_b},\qquad
+\Delta_c=\frac{\Delta_a\Delta_b}{\Delta_a+\Delta_b}.
 \\]
 
-The arguments of the interleaving operation are two data streams A and B, each with its own data arrival rate. The result is an output stream C - with a new rate, different from the two source rates, determined by the formula above.
+The first \\(n\\) records of C contain exactly \\(\lfloor nz\rfloor\\) records from A. If this count increases when we increment \\(n\\), we take the next record from A. Otherwise we take it from B. Since \\(0<z<1\\), the interleave starts with \\(b_0\\).
 
-We denote the operation with the symbol #.
+**De-interleaving** recovers either component. The left operand is the interleaved stream C. The right operand is a rational number giving the interval of the **other component**. This interval must exceed \\(\Delta_c\\) because the rate of C is the sum of the two input rates.
 
-We define the de-interleaving operation by means of two operations.
-
-1\. Left-hand de-interleaving, producing stream A in the form:
+**Left de-interleaving** (`&`) recovers A. We supply the interval \\(\Delta_b\\) of B.
 
 \\[
-a_{n} = c_{n+ \left\lceil  \frac{(n+1)\Delta _{a}}{\Delta _{b}} \right\rceil },\ \Delta _{a}=\frac{\Delta _{c}\Delta _{b}}{\left\vert \Delta _{c}-\Delta _{b}\right\vert }
+a_n=c_{n+\left\lceil (n+1)\Delta_a/\Delta_b\right\rceil},\qquad
+\Delta_a=\frac{\Delta_c\Delta_b}{\Delta_b-\Delta_c},\qquad
+0<\Delta_c<\Delta_b.
 \\]
 
-2. Right-hand de-interleaving, producing stream B in the form:
+**Right de-interleaving** (`%`) recovers B. We supply the interval \\(\Delta_a\\) of A.
 
 \\[
-b_{n} = c_{n+\left\lfloor \frac{n\Delta_{b}}{\Delta_{a}}\right\rfloor},\ \Delta_{b}=\frac{\Delta_{c}\Delta_{a}}{\left\vert \Delta_{c}-\Delta_{a}\right\vert }
+b_n=c_{n+\left\lfloor n\Delta_b/\Delta_a\right\rfloor},\qquad
+\Delta_b=\frac{\Delta_c\Delta_a}{\Delta_a-\Delta_c},\qquad
+0<\Delta_c<\Delta_a.
 \\]
 
-We denote de-interleaving operations 1 and 2 with the symbols & and %.
+For \\(\Delta_a=1/2\\) s and \\(\Delta_b=1\\) s, the interleave has an interval of \\(1/3\\) s. Thus `C & 1` recovers A and `C % 1/2` recovers B. We recover each component's record values, order, and interval. The time at which a record becomes available also depends on the [startup tail](operator-tails-and-observability.md#tails-of-phase-operators).
 
-The argument of the de-interleaving operation is an interleaved data stream together with a rational number specifying the arrival rate of the stream being extracted. The result of the operation is a data stream with the rate determined by the formula above.
-
-The interleaving and de-interleaving operations are complementary. This means they resemble multiplication and division on the set of natural numbers. Multiplication yields a single result, whereas division sometimes leaves a remainder; what matters is also what we divide by, and in what order.
-
-I defined the sum operation as follows:
+I defined the sum `C = A + B` by the equation
 
 \\[
 c_{n}=\left\\{ 
@@ -81,20 +75,16 @@ a_{ \left\lfloor  \frac {n\Delta_{b}}{\Delta_{a}} \right\rfloor }|b_{n} & \Delta
 \right. ,\Delta_{c}=\min \left( \Delta_{a},\Delta_{b}\right)
 \\]
 
-The faster stream dictates the rate of the result: each of its elements is joined (the symbol | denotes tuple concatenation) with the element occupying the co-indexed slot of the slower stream.
+The faster stream sets the output rate. Each of its records is joined to the record in the corresponding slot of the slower stream. The symbol `|` denotes tuple concatenation.
 
-The difference, on the other hand, is described by the formula:
+The difference `M = C - r` selects whole records from C. Its right operand \\(r\\) sets the target interval.
 
 \\[
-a_{n}=\left\\{ 
-\begin{array}{cc}
-c_{n} & \Delta_{b}\geqslant \Delta_{a} \\\\ 
-c_{\left\lceil \frac{n\Delta_{a}}{\Delta_{b}}\right\rceil } & \Delta_{b}<\Delta_{a}
-\end{array}
-\right.
+m_n=c_{\left\lceil nr/\Delta_c\right\rceil},\qquad
+\Delta_m=r,\qquad r\geq\Delta_c>0.
 \\]
 
-We denote these operations with the symbols + and -.
+For \\(r=\Delta_c\\), we keep all records. For \\(r>\Delta_c\\), we select a subset. If C is the sum of A and B and \\(r=\Delta_a\\), the fields from A reproduce successive records of A. To recover A alone, include only those fields in the `SELECT` list.
 
 Causal execution augments the mathematical stream S = (s<sub>n</sub>, ∆) with a **logical origin** O<sub>S</sub> ∈ ℕ and a **startup tail** W<sub>S</sub> ∈ ℕ. The logical origin is the index of the first record that exists at all; the tail is the number of subsequent slots for which an existing record is not yet ready. Neither kind of slot is a record: the engine inserts neither zeros nor all-null placeholders.
 

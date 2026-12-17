@@ -12,7 +12,7 @@ VAR NAME : TYPE = literal
 RULE rule_name ON stream WHEN condition DO SET ?NAME = expression
 ```
 
-![VAR command syntax diagram](../assets/railroad-var.svg)
+<figure><img src="../assets/railroad-var.svg" alt="Railroad diagram generated from the var_statement rule in RQL.g4"><figcaption><p>Syntax of the VAR statement</p></figcaption></figure>
 
 The diagram is generated from the `var_statement` rule in `RQL.g4`. The declaration takes one literal, with an optional minus sign. Without an [explicit type](#explicit-type), the literal's spelling determines the variable type:
 

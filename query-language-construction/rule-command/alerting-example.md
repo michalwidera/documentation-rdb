@@ -32,7 +32,7 @@ I suggest placing both windows side by side. We will see that the appearance of 
 
 Session recording (animation below):
 
-<figure><img src="../../assets/alarm-example.svg" alt=""><figcaption><p>Animation. Session recording of the alerting example</p></figcaption></figure>
+<figure><img src="../../assets/alarm-example.svg" alt="A recorded tmux session shows xretractor running a DO SYSTEM rule alongside the xqry -s str4 client."><figcaption><p>Animation. Session recording of the alerting example</p></figcaption></figure>
 
 </div>
 

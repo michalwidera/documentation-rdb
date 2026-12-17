@@ -21,7 +21,7 @@ The swirly program was installed from its GitHub repository \[[6](../../referenc
 
 The modification I applied for my use case is an alternative meaning for the vertical lines. In my case, vertical lines separate uniform time intervals - showing the number of cycles requested at invocation time (in this case, 3 cycles). The generated image is shown in Fig. 5:
 
-<figure><img src="../../assets/schemat_kulkowy_operacja_sumy.png" alt=""><figcaption><p>Fig. 5. Marble diagram - the sum operation</p></figcaption></figure>
+<figure><img src="../../assets/schemat_kulkowy_operacja_sumy.png" alt="Three cycles of SELECT * STREAM str1 FROM A+B. A supplies two marbles per cycle at interval 1 and B supplies one at interval 2. The result has interval 1."><figcaption><p>Fig. 5. Marble diagram - the sum operation</p></figcaption></figure>
 
 A few words of explanation are needed here about this generator and how its input is produced. I built into the compiler an option for visualizing the execution of a sequence of operations. Diagrams produced by the Swirly program are one convenient way of presenting time dependencies. On input, the Swirly program expects a text file describing the diagram. A generator that simulates the requested number of cycles and builds a file for Swirly has been built into the compiler.
 
@@ -58,7 +58,7 @@ o:=fi
 
 and then run the swirly program again, we'll see a more detailed picture showing the sequence of events occurring in the system.
 
-<figure><img src="../../assets/schemat_kulkowy_sumy.png" alt=""><figcaption><p>Fig. 6. Marble diagram - Sum, modified diagram</p></figcaption></figure>
+<figure><img src="../../assets/schemat_kulkowy_sumy.png" alt="The sum pairs samples a–f of A with g, h, i of B to form ag, bg, ch, dh, ei, and fi."><figcaption><p>Fig. 6. Marble diagram - Sum, modified diagram</p></figcaption></figure>
 
 In the diagram shown in Fig. 6, you can see which marbles were joined and which marbles they were formed from. Remember, though, that this is a manually corrected image, made for the purposes of this work - the generator built into the compiler does not implement this functionality.
 

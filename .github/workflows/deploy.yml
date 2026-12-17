@@ -354,15 +354,25 @@ jobs:
           end
           CALLUAEOF
 
-          # Parse SUMMARY.md for file order and nesting level, then demote headings
-          # so that subsections (indent 2) get # → ##, sub-subsections get # → ###, etc.
+          # Parse SUMMARY.md for file order and nesting level, assign unique anchors
+          # per page/heading/HTML anchor, rewrite internal links (including directories,
+          # bibliography numbers and duplicate headings) before merging, then demote
+          # headings so subsections (indent 2) get # -> ##, sub-subsections # -> ###, etc.
           python3 - << 'PYEOF'
-          import re, sys, subprocess, os
+          import os, re, subprocess, sys, unicodedata
           from pathlib import Path
+          from urllib.parse import unquote
           MERMAID_DIR = '/tmp/mermaid'
           REPO_DIR = Path.cwd().resolve()
           os.makedirs(MERMAID_DIR, exist_ok=True)
           mermaid_n = [0]
+          LATIN_ASCII_MAP = str.maketrans({
+              '\u0142': 'l', '\u0141': 'l',
+              '\u00f8': 'o', '\u00d8': 'o',
+              '\u0111': 'd', '\u0110': 'd',
+              '\u00df': 'ss',
+          })
+          ASSET_SUFFIXES = {'.svg', '.png', '.jpg', '.jpeg', '.gif', '.webp'}
           def expand_includes(text, d):
               def replace_include(m):
                   include_path = (d / m.group(1)).resolve()
@@ -372,14 +382,18 @@ jobs:
                       raise ValueError(f'Include outside repository: {m.group(1)}')
                   if not include_path.is_file():
                       raise FileNotFoundError(f'Included file not found: {include_path}')
-                  return include_path.read_text()
-              return re.sub(r'\{\{#include\s+([^}\s]+)\s*\}\}', replace_include, text)
-          def render_mermaid(m):
+                  content = include_path.read_text()
+                  trailing_nl = m.group(2) or ''
+                  if trailing_nl and content.endswith('\n'):
+                      return content
+                  return content + trailing_nl
+              return re.sub(r'\{\{#include\s+([^}\s]+)\s*\}\}(\r?\n)?', replace_include, text)
+          def render_mermaid(content):
               mermaid_n[0] += 1
               idx = mermaid_n[0]
               mmd = f'{MERMAID_DIR}/d{idx}.mmd'
               png = f'{MERMAID_DIR}/d{idx}.png'
-              content = m.group(1).strip()
+              content = content.strip()
               Path(mmd).write_text(content)
               rendered = subprocess.run(
                   ['mmdc', '-i', mmd, '-o', png, '-p', '/tmp/puppeteer.json'],
@@ -399,6 +413,17 @@ jobs:
               if pdfh:
                   attrs.append(f'height={pdfh.group(1)}')
               return f'![Diagram]({png}){{{" ".join(attrs)}}}\n'
+          def render_mermaid_blocks(text):
+              out = []
+              for is_fence, chunk in iter_fence_segments(text):
+                  if is_fence:
+                      lines = chunk.splitlines(keepends=True)
+                      if len(lines) >= 2 and re.match(r'^ {0,3}(`{3,}|~{3,})[ \t]*mermaid[ \t]*$', lines[0].rstrip('\r\n')):
+                          nl = '\n' if lines[-1].endswith('\n') else ''
+                          out.append(render_mermaid(''.join(lines[1:-1])) + nl)
+                          continue
+                  out.append(chunk)
+              return ''.join(out)
           def fix_figure(m, d):
               src_m = re.search(r'src="([^"]+)"', m.group(0))
               if not src_m:
@@ -428,12 +453,341 @@ jobs:
                   attrs.append(f'height={hm.group(1)}')
               wattr = f'{{{" ".join(attrs)}}}' if attrs else ''
               return f'![{cap}]({src}){wattr}\n'
+          def transform_outside_fences(text, fn):
+              return ''.join(
+                  chunk if is_fence else fn(chunk)
+                  for is_fence, chunk in iter_fence_segments(text)
+              )
           def demote_headings(text, levels):
               if levels == 0:
                   return text
               def replace(m):
-                  return '#' * min(len(m.group(1)) + levels, 6) + m.group(2)
-              return re.sub(r'^(#+)( )', replace, text, flags=re.MULTILINE)
+                  return m.group(1) + '#' * min(len(m.group(2)) + levels, 6) + m.group(3)
+              return transform_outside_fences(
+                  text,
+                  lambda chunk: re.sub(r'^( {0,3})(#{1,6})([ \t]|$)', replace, chunk, flags=re.MULTILINE)
+              )
+          def iter_fence_segments(text):
+              in_fence = False
+              fence_char = ''
+              fence_len = 0
+              buf = []
+              for line in text.splitlines(keepends=True):
+                  fm = re.match(r'^ {0,3}(`{3,}|~{3,})(.*)$', line.rstrip('\r\n'))
+                  if fm:
+                      fc, fl, rest = fm.group(1)[0], len(fm.group(1)), fm.group(2)
+                      if not in_fence and not (fc == '`' and '`' in rest):
+                          if buf:
+                              yield False, ''.join(buf)
+                              buf = []
+                          in_fence, fence_char, fence_len = True, fc, fl
+                          buf.append(line)
+                          continue
+                      if in_fence and fc == fence_char and fl >= fence_len and rest.strip() == '':
+                          buf.append(line)
+                          yield True, ''.join(buf)
+                          buf = []
+                          in_fence = False
+                          continue
+                  buf.append(line)
+              if buf:
+                  yield in_fence, ''.join(buf)
+          def strip_heading_inline_md(text):
+              code_slots = []
+              def stash_code(m):
+                  code_slots.append(m.group(2))
+                  return f'\x00CODE{len(code_slots) - 1}\x00'
+              s = re.sub(r'(`+)(.+?)\1', stash_code, text)
+              s = re.sub(r'!\[([^\]]*)\]\([^)]*\)', r'\1', s)
+              s = re.sub(r'\[([^\]]+)\]\([^)]*\)', r'\1', s)
+              s = re.sub(r'<[^>]+>', '', s)
+              s = re.sub(r'\\([\\`*_{}\[\]()#+\-.!~<>|])', r'\1', s)
+              s = re.sub(r'\*\*(.+?)\*\*', r'\1', s)
+              s = re.sub(r'__(.+?)__', r'\1', s)
+              s = re.sub(r'\*(.+?)\*', r'\1', s)
+              s = re.sub(r'(?<!\w)_(.+?)_(?!\w)', r'\1', s)
+              for idx, val in enumerate(code_slots):
+                  s = s.replace(f'\x00CODE{idx}\x00', val)
+              return s
+          def mdbook_slug(text):
+              plain = strip_heading_inline_md(text)
+              out = []
+              for ch in plain.strip().lower():
+                  if ch.isalnum() or ch in ('-', '_'):
+                      out.append(ch)
+                  elif ch.isspace():
+                      out.append('-')
+              return ''.join(out)
+          def ascii_slug(text):
+              s = text.translate(LATIN_ASCII_MAP)
+              s = unicodedata.normalize('NFKD', s).encode('ascii', 'ignore').decode('ascii').lower()
+              s = re.sub(r'[^a-z0-9-]+', '-', s)
+              return re.sub(r'-{2,}', '-', s).strip('-')
+          def make_unique_id(prefix, hint, used_ids):
+              slug = ascii_slug(hint)
+              base = f'{prefix}-{slug}' if slug else prefix
+              cand = base
+              n = 2
+              while cand in used_ids:
+                  cand = f'{base}-{n}'
+                  n += 1
+              used_ids.add(cand)
+              return cand
+          def transform_outside_code_spans(chunk, fn):
+              out = []
+              i = 0
+              n = len(chunk)
+              plain_start = 0
+              while i < n:
+                  if chunk[i] == '`':
+                      j = i
+                      while j < n and chunk[j] == '`':
+                          j += 1
+                      ticks = chunk[i:j]
+                      end = chunk.find(ticks, j)
+                      if end != -1:
+                          if i > plain_start:
+                              out.append(fn(chunk[plain_start:i]))
+                          out.append(chunk[i:end + len(ticks)])
+                          i = end + len(ticks)
+                          plain_start = i
+                          continue
+                      i = j
+                      continue
+                  i += 1
+              if plain_start < n:
+                  out.append(fn(chunk[plain_start:]))
+              return ''.join(out)
+          def index_page_anchors(rel_path, page_prefix, text, used_ids, page_anchor, anchor_map):
+              seen_slugs = {}
+              out_segments = []
+              def replace_html_anchor(segment):
+                  def repl(m):
+                      raw_id = m.group(1)
+                      inner = m.group(2)
+                      uid = make_unique_id(page_prefix, raw_id, used_ids)
+                      anchor_map[(rel_path, raw_id)] = uid
+                      anchor_map.setdefault((rel_path, raw_id.lower()), uid)
+                      return f'[{inner}]{{#{uid}}}' if inner.strip() else f'[]{{#{uid}}}'
+                  return re.sub(
+                      r'<a\b(?![^>]*\bhref=)[^>]*\b(?:id|name)="([^"]+)"[^>]*>(.*?)</a>',
+                      repl, segment, flags=re.DOTALL
+                  )
+              for is_fence, chunk in iter_fence_segments(text):
+                  if is_fence:
+                      out_segments.append(chunk)
+                      continue
+                  lines_out = []
+                  for line in chunk.splitlines(keepends=True):
+                      nl = '\n' if line.endswith('\n') else ''
+                      body = line[:-1] if nl else line
+                      if body.endswith('\r'):
+                          body = body[:-1]
+                          nl = '\r' + nl
+                      hm = re.match(r'^( {0,3})(#{1,6})(?:[ \t]+(.*?))?[ \t]*$', body)
+                      if hm:
+                          indent, hashes, raw_title = hm.group(1), hm.group(2), (hm.group(3) or '').strip()
+                          raw_title = re.sub(r'[ \t]+#+$', '', raw_title).strip()
+                          base_slug = mdbook_slug(raw_title)
+                          cnt = seen_slugs.get(base_slug, 0)
+                          seen_slugs[base_slug] = cnt + 1
+                          slug = base_slug if cnt == 0 else f'{base_slug}-{cnt}'
+                          uid = make_unique_id(page_prefix, slug, used_ids)
+                          anchor_map[(rel_path, slug)] = uid
+                          if re.search(r'\s+\{[^{}]+\}$', raw_title):
+                              alt_base = mdbook_slug(re.sub(r'\s+\{[^{}]+\}$', '', raw_title))
+                              anchor_map.setdefault((rel_path, alt_base), uid)
+                          if rel_path not in page_anchor:
+                              page_anchor[rel_path] = uid
+                          lines_out.append(f'{indent}{hashes} {raw_title} {{#{uid}}}{nl}')
+                      else:
+                          lines_out.append(transform_outside_code_spans(line, replace_html_anchor))
+                  out_segments.append(''.join(lines_out))
+              result = ''.join(out_segments)
+              if rel_path not in page_anchor:
+                  uid = make_unique_id(page_prefix, '', used_ids)
+                  page_anchor[rel_path] = uid
+                  result = f'[]{{#{uid}}}\n\n{result}'
+              return result
+          def resolve_target(src_rel, raw_url, dir_index, page_anchor, anchor_map):
+              if not raw_url or re.match(r'^[a-zA-Z][a-zA-Z0-9+.-]*:', raw_url):
+                  return 'external', raw_url
+              path_part, has_frag, frag_part = raw_url.partition('#')
+              path_dec = unquote(path_part)
+              frag_dec = unquote(frag_part)
+              if path_dec == '':
+                  target_rel = src_rel
+              else:
+                  resolved = (REPO_DIR / Path(src_rel).parent / path_dec).resolve()
+                  try:
+                      rel_resolved = resolved.relative_to(REPO_DIR).as_posix()
+                  except ValueError:
+                      raise ValueError(f'Local link outside repository: {raw_url!r} in {src_rel}')
+                  if resolved.is_dir():
+                      dir_key = '' if rel_resolved == '.' else rel_resolved
+                      if dir_key not in dir_index:
+                          raise ValueError(f'Directory link has no README in SUMMARY.md: {raw_url!r} in {src_rel}')
+                      target_rel = dir_index[dir_key]
+                  elif rel_resolved in page_anchor:
+                      target_rel = rel_resolved
+                  elif resolved.is_file() and resolved.suffix.lower() in ASSET_SUFFIXES:
+                      return 'asset', str(resolved)
+                  else:
+                      raise ValueError(f'Unresolved local link {raw_url!r} (-> {rel_resolved!r}) in {src_rel}')
+              if has_frag and frag_dec != '':
+                  uid = anchor_map.get((target_rel, frag_dec)) or anchor_map.get((target_rel, frag_dec.lower()))
+                  if not uid:
+                      raise ValueError(
+                          f'Unresolved anchor #{frag_dec!r} in {target_rel} (linked as {raw_url!r} from {src_rel})'
+                      )
+                  return 'internal', f'#{uid}'
+              return 'internal', f'#{page_anchor[target_rel]}'
+          def rewrite_chunk_links(rel_path, chunk, dir_index, page_anchor, anchor_map):
+              out = []
+              i = 0
+              n = len(chunk)
+              while i < n:
+                  ch = chunk[i]
+                  if ch == '`':
+                      j = i
+                      while j < n and chunk[j] == '`':
+                          j += 1
+                      ticks = chunk[i:j]
+                      end = chunk.find(ticks, j)
+                      if end != -1:
+                          out.append(chunk[i:end + len(ticks)])
+                          i = end + len(ticks)
+                          continue
+                      out.append(ticks)
+                      i = j
+                      continue
+                  if ch == '\\' and i + 1 < n:
+                      out.append(chunk[i:i + 2])
+                      i += 2
+                      continue
+                  if ch == '!' and i + 1 < n and chunk[i + 1] == '[':
+                      out.append('![')
+                      i += 2
+                      continue
+                  if ch == '[':
+                      j = i + 1
+                      depth = 1
+                      while j < n and depth > 0:
+                          c = chunk[j]
+                          if c == '\\' and j + 1 < n:
+                              j += 2
+                              continue
+                          if c == '`':
+                              k = j
+                              while k < n and chunk[k] == '`':
+                                  k += 1
+                              ticks = chunk[j:k]
+                              end = chunk.find(ticks, k)
+                              if end != -1:
+                                  j = end + len(ticks)
+                                  continue
+                              j = k
+                              continue
+                          if c == '\n' and j + 1 < n and chunk[j + 1] == '\n':
+                              break
+                          if c == '[':
+                              depth += 1
+                          elif c == ']':
+                              depth -= 1
+                              if depth == 0:
+                                  break
+                          j += 1
+                      if depth == 0 and j + 1 < n and chunk[j + 1] == '(':
+                          k = j + 2
+                          while k < n and chunk[k] in ' \t':
+                              k += 1
+                          label = chunk[i + 1:j]
+                          if k < n and chunk[k] == '<':
+                              end_url = chunk.find('>', k + 1)
+                              m_close = chunk.find(')', end_url + 1) if end_url != -1 else -1
+                              if end_url != -1 and m_close != -1:
+                                  url = chunk[k + 1:end_url]
+                                  title_suffix = chunk[end_url + 1:m_close]
+                                  kind, new_target = resolve_target(rel_path, url, dir_index, page_anchor, anchor_map)
+                                  if kind == 'external':
+                                      out.append(chunk[i:m_close + 1])
+                                  elif kind == 'internal':
+                                      out.append(f'[{label}]({new_target}{title_suffix})')
+                                  elif kind == 'asset' and label.strip().startswith('!['):
+                                      out.append(label)
+                                  else:
+                                      raise ValueError(f'Local link to non-page asset {url!r} in {rel_path}')
+                                  i = m_close + 1
+                                  continue
+                          else:
+                              pdepth = 1
+                              m = k
+                              in_quote = None
+                              while m < n and pdepth > 0:
+                                  c = chunk[m]
+                                  if c == '\\' and m + 1 < n:
+                                      m += 2
+                                      continue
+                                  if in_quote:
+                                      if c == in_quote:
+                                          in_quote = None
+                                      m += 1
+                                      continue
+                                  if c in ('"', "'"):
+                                      in_quote = c
+                                      m += 1
+                                      continue
+                                  if c == '(':
+                                      pdepth += 1
+                                  elif c == ')':
+                                      pdepth -= 1
+                                      if pdepth == 0:
+                                          break
+                                  elif c == '\n':
+                                      break
+                                  m += 1
+                              if pdepth == 0:
+                                  dest_raw = chunk[k:m].strip()
+                                  parts_dest = dest_raw.split(None, 1)
+                                  url = parts_dest[0] if parts_dest else ''
+                                  title_suffix = f' {parts_dest[1]}' if len(parts_dest) > 1 else ''
+                                  kind, new_target = resolve_target(rel_path, url, dir_index, page_anchor, anchor_map)
+                                  if kind == 'external':
+                                      out.append(chunk[i:m + 1])
+                                  elif kind == 'internal':
+                                      out.append(f'[{label}]({new_target}{title_suffix})')
+                                  elif kind == 'asset' and label.strip().startswith('!['):
+                                      out.append(label)
+                                  else:
+                                      raise ValueError(f'Local link to non-page asset {url!r} in {rel_path}')
+                                  i = m + 1
+                                  continue
+                  out.append(ch)
+                  i += 1
+              def rewrite_html_href(segment):
+                  def repl(m):
+                      before, url, after, inner = m.group(1), m.group(2), m.group(3), m.group(4)
+                      kind, new_target = resolve_target(rel_path, url, dir_index, page_anchor, anchor_map)
+                      if kind == 'external':
+                          return m.group(0)
+                      if kind == 'internal':
+                          return f'<a{before}href="{new_target}"{after}>{inner}</a>'
+                      if kind == 'asset' and ('<img' in inner or inner.strip().startswith('![')):
+                          return inner
+                      raise ValueError(f'Local HTML link to non-page asset {url!r} in {rel_path}')
+                  return re.sub(
+                      r'<a\b([^>]*?)\bhref="([^"]+)"([^>]*)>(.*?)</a>',
+                      repl, segment, flags=re.DOTALL
+                  )
+              return transform_outside_code_spans(''.join(out), rewrite_html_href)
+          def rewrite_page_links(rel_path, text, dir_index, page_anchor, anchor_map):
+              out_segments = []
+              for is_fence, chunk in iter_fence_segments(text):
+                  if is_fence:
+                      out_segments.append(chunk)
+                  else:
+                      out_segments.append(rewrite_chunk_links(rel_path, chunk, dir_index, page_anchor, anchor_map))
+              return ''.join(out_segments)
           summary = Path('SUMMARY.md').read_text()
           file_entries = []
           for line in summary.splitlines():
@@ -442,32 +796,61 @@ jobs:
                   level = len(match.group(1)) // 2
                   filepath = match.group(2)
                   if Path(filepath).exists():
-                      file_entries.append((filepath, level))
-          parts = []
-          for filepath, level in file_entries:
-              d = Path(filepath).parent.resolve()
-              text = Path(filepath).read_text()
+                      rel_path = (REPO_DIR / filepath).resolve().relative_to(REPO_DIR).as_posix()
+                      file_entries.append((rel_path, level))
+          dir_index = {}
+          for rel_path, _ in file_entries:
+              p = Path(rel_path)
+              if p.name.lower() == 'readme.md':
+                  dir_key = '' if str(p.parent) == '.' else p.parent.as_posix()
+                  dir_index[dir_key] = rel_path
+          used_ids = set()
+          page_anchor = {}
+          anchor_map = {}
+          prepared_pages = []
+          for page_idx, (rel_path, level) in enumerate(file_entries, 1):
+              d = (REPO_DIR / rel_path).parent.resolve()
+              text = (REPO_DIR / rel_path).read_text()
               text = expand_includes(text, d)
-              text = re.sub(r'<div class="no-print">.*?</div>', '', text, flags=re.DOTALL)
-              text = text.replace('✔', '$\\checkmark$')
-              text = re.sub(r'```mermaid\n(.*?)```', render_mermaid, text, flags=re.DOTALL)
-              text = re.sub(r'<figure>.*?</figure>', lambda m, d=d: fix_figure(m, d), text, flags=re.DOTALL)
+              text = transform_outside_fences(
+                  text,
+                  lambda chunk: re.sub(r'<div class="no-print">.*?</div>', '', chunk, flags=re.DOTALL)
+              )
+              text = render_mermaid_blocks(text)
+              text = transform_outside_fences(
+                  text,
+                  lambda chunk: transform_outside_code_spans(chunk, lambda s: s.replace('✔', '$\\checkmark$'))
+              )
+              text = transform_outside_fences(
+                  text,
+                  lambda chunk: re.sub(r'<figure>.*?</figure>', lambda m, d=d: fix_figure(m, d), chunk, flags=re.DOTALL)
+              )
               def fix_img(m, d=d):
                   alt, src = m.group(1), m.group(2)
                   if src.startswith(('http://', 'https://', '/')):
                       return m.group(0)
                   return f'![{alt}]({(d / src).resolve()})'
-              text = re.sub(r'!\[([^\]]*)\]\(([^)\s]+)\)', fix_img, text)
-              text = re.sub(r'<a id="([^"]+)"></a>', r'[]{#\1}', text)
+              text = transform_outside_fences(
+                  text,
+                  lambda chunk: re.sub(r'!\[([^\]]*)\]\(([^)\s]+)\)', fix_img, chunk)
+              )
+              text = index_page_anchors(rel_path, f'p{page_idx:02d}', text, used_ids, page_anchor, anchor_map)
+              prepared_pages.append((rel_path, level, text))
+          parts = []
+          for rel_path, level, text in prepared_pages:
+              text = rewrite_page_links(rel_path, text, dir_index, page_anchor, anchor_map)
               text = demote_headings(text, level)
               parts.append(text)
           combined = '\n\n'.join(parts)
           # Lift _Fig. N. Caption_ from after any image (mermaid or Markdown) into alt text so pandoc renders
           # a proper figure caption kept on the same page as the image (float H)
-          combined = re.sub(
-              r'!\[[^\]]*\]\(([^)]+)\)(\{[^}]*\})?\n+_(Fig\.[^_\n]+)_',
-              lambda m: f'![{m.group(3)}]({m.group(1)}){m.group(2) or ""}',
-              combined
+          combined = transform_outside_fences(
+              combined,
+              lambda chunk: re.sub(
+                  r'!\[[^\]]*\]\(([^)]+)\)(\{[^}]*\})?\n+_(Fig\.[^_\n]+)_',
+                  lambda m: f'![{m.group(3)}]({m.group(1)}){m.group(2) or ""}',
+                  chunk
+              )
           )
           Path('/tmp/combined.md').write_text(combined)
           PYEOF
@@ -508,6 +891,10 @@ jobs:
         run: |
           pandoc /tmp/combined.md \
             --from markdown+tex_math_double_backslash \
+            --syntax-definition=syntaxes/rql.xml \
+            --syntax-definition=syntaxes/desc.xml \
+            --syntax-definition=syntaxes/rasm.xml \
+            --mathml \
             --lua-filter /tmp/codeblock.lua \
             --lua-filter /tmp/callouts.lua \
             --lua-filter /tmp/fix_math.lua \
@@ -520,8 +907,10 @@ jobs:
             --metadata title="RetractorDB" \
             --metadata subtitle="Edge Signal Processing Engine" \
             --metadata author="Michal Widera" \
-            --metadata date="$(date +%Y-%m-%d) · commit $(git rev-parse --short HEAD)" \
-            -o book/retractordb.epub
+            --metadata date="$(date +%Y-%m-%d)" \
+            --metadata description="RetractorDB · commit $(git rev-parse --short HEAD)" \
+            -o /tmp/retractordb.epub
+          python3 scripts/epub_svg.py /tmp/retractordb.epub book/retractordb.epub
 
       - name: Restore PDF from previous deployment
         if: "contains(github.event.head_commit.message, '[skippdf]')"

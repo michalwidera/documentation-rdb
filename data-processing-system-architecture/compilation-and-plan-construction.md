@@ -2,7 +2,7 @@
 
 The compilation process happens before every run of the xretractor process, provided a file with a sequence of commands and queries was given. That argument is required in `-c` mode (compile only) - without it there is nothing to compile; in processing mode, omitting it starts [idle mode](architecture-overview.md), where the compilation stage is skipped entirely. Based on the flow shown in Fig. 14, I prepared a description of the process in Fig. 26, showing the compilation process in development mode. Compilation itself can run independently of live instances. In execution mode, reusing the same instance name is rejected, while another name starts a separate plan unless the bus detects a collision in its streams, storage files, or rotation counter.
 
-<figure><img src="../assets/schemat_procesu_kompilacji.png" width="100%" alt=""><figcaption><p>Fig. 26. The compilation process</p></figcaption></figure>
+<figure><img src="../assets/schemat_procesu_kompilacji.png" width="100%" alt="Dashed lines trace the text plan and DOT file produced by xretractor (1) from RQL. Graphviz reads the DOT file."><figcaption><p>Fig. 26. The compilation process</p></figcaption></figure>
 
 As an example file for compilation, we'll use a file query.rql with the following content:
 
@@ -12,9 +12,9 @@ DECLARE a INTEGER STREAM core0, 0.1 BINFILE 'datafile1.dat'
 SELECT str1[0]+1 STREAM str1 FROM core0>2
 ```
 
-This is a very simple example of a file containing two directives. The first declares the existence of an ephemeris in the form of a binary data source containing 4-byte INTEGER values. Data from this file will be read at a rate of 10 times per second. And the name of this object is core0.
+The first command declares the binary source `core0`. Each record contains one 4-byte `INTEGER`. The 0.1 s interval corresponds to 10 reads per second.
 
-The second command creates an artifact named str1, taking ephemeral data shifted in time by two reads, i.e. 0.2 seconds. While building successive elements of the output stream, the data read from core0 is processed, and the value 1 is added to every value read.
+The second command creates the `str1` stream. The expression `core0>2` shifts the data by two reads, or 0.2 s. The field program adds 1 to each value read.
 
 To compile this file, the following command must be invoked:
 
@@ -33,12 +33,12 @@ Omitting `-c` compiles the plan and attempts to run it. A missing source file, `
 Besides the text view, we can also look at the compilation output in graphical form. To do this, invoke the following sequence of commands:
 
 ```
-$ xretractor -c -d -f -t -s query.rql > out.dot && dot -Tsvg out.dot -o out.svg
+$ xretractor -c -d -f -t -s -p query.rql > out.dot && dot -Tsvg out.dot -o out.svg
 ```
 
-Assuming you have the dot program from the graphviz package installed in your runtime environment, this command will generate an image file showing the system's response in the form of a graph.
+The `dot` program from Graphviz writes the plan graph to `out.svg`.
 
-<figure><img src="../assets/graf_plan_zapytania.svg" data-pdf-width="60%" alt=""><figcaption><p>Fig. 27. Graphical representation of a query plan</p></figcaption></figure>
+<figure><img src="../assets/graf_plan_zapytania.svg" data-pdf-width="60%" alt="Artifact str1 depends on binary input core0. It has interval 1/10, origin 2, a STREAM_TIMEMOVE 2 instruction, and a field program that adds 1."><figcaption><p>Fig. 27. Graphical representation of a query plan</p></figcaption></figure>
 
 RetractorDB can generate an image in response to one of the requested data-processing chains. The graphical presentation is most suitable for creating and presenting data-processing graphs. Unfortunately, readability suffers for very complex schemas.
 
@@ -69,7 +69,7 @@ Execution-mode flags (without `-c`):
 | Flag   | Full name        | Meaning                                             |
 | ------ | ----------------- | ----------------------------------------------------- |
 | `-m N` | `--llimitqry N`   | run N processing cycles, then exit                    |
-| `-k`   | `--noanykey`      | don't wait for a keypress - daemon/script mode         |
+| `-k` | `--noanykey` | disable stopping the processing loop with a keypress |
 | `-t`   | `--realtime`      | real-time mode (SCHED\_FIFO, mlockall)                 |
 | `-x`   | `--xqrywait`      | wait until the first xqry command has been handled before starting |
 | `-s`   | `--status`        | check whether an xretractor instance is already running |

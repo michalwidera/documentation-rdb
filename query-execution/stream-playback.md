@@ -60,4 +60,4 @@ $ xqry -s core
 
 A recorded example below (Fig. 55):
 
-<figure><img src="../assets/adhoc-example.svg" data-pdf-link="https://documentation.retractordb.com/query-execution/stream-playback.html" alt=""><figcaption><p>Fig. 55. Recorded example of stream playback</p></figcaption></figure>
+<figure><img src="../assets/adhoc-example.svg" data-pdf-link="https://documentation.retractordb.com/query-execution/stream-playback.html" alt="In a recorded tmux session, xqry -s core displays zeros for a stream on HOLD until xqry -a adds a consumer."><figcaption><p>Fig. 55. Recorded example of stream playback</p></figcaption></figure>

@@ -4,7 +4,7 @@ Looking more broadly at the potential data paths in Fig. 14, the last undescribe
 
 While building the system, I needed a tool for accessing artifacts in order to run integration tests. To verify correctness, I had to compare processing results at various stages. Fig. 32 shows the complete data flow, including the role of the xtrdb tool.
 
-<figure><img src="../assets/przeplyw_danych_analiza_artefaktow.svg" width="100%" alt=""><figcaption><p>Fig. 32. Data flow in artifact analysis</p></figcaption></figure>
+<figure><img src="../assets/przeplyw_danych_analiza_artefaktow.svg" width="100%" alt="xretractor (1) writes results to the file store. xtrdb (0) reads the artifacts and prints text."><figcaption><p>Fig. 32. Data flow in artifact analysis</p></figcaption></figure>
 
 To present the artifact-analysis process, the entire processing chain needs to be taken into account. We'll use the same query as before. However, we'll run our data-processing process a bit differently this time.
 

@@ -93,10 +93,10 @@ The `ecg` target in the build system is used to display the chart in real time. 
 ninja ecg
 ```
 
-The invocation CMake expands this into:
+CMake runs `scripts/xplot.sh` from `examples/ecg/rec205` with `RDB_NAMESPACE=ecg_replay` and the paths to the built programs in `XRETRACTOR` and `XQRY`. The target depends on `ecg-clean`, `xretractor`, and `xqry`. The script receives these arguments.
 
 ```bash
-scripts/xplot.sh s205out rec205-replay.rql 720,560,1360 --gnuplot-rtl
+../../../scripts/xplot.sh s205out rec205-replay.rql 720,560,1360 --gnuplot-rtl ecg_replay
 ```
 
 Meaning of the parameters:
@@ -104,10 +104,13 @@ Meaning of the parameters:
 | Parameter            | Meaning                                                                  |
 | ------------------- | -------------------------------------------------------------------------- |
 | `s205out`           | The name of the output stream                                                |
-| `rec205-replay.rql` | The query file                                                               |
+| `rec205-replay.rql` | Query file in `examples/ecg/rec205` |
 | `720`               | The data window width (samples visible at once)                       |
 | `560,1360`          | The Y-axis range (ADC values matching the actual signal)              |
 | `--gnuplot-rtl`     | Newest samples on the right, chart scrolls right to left |
+| `ecg_replay` | Optional fifth argument naming the instance for `xretractor` and `xqry` |
+
+If you omit the fifth argument, the script derives the instance name from the working directory (`rec205` here) and passes it to every `xqry --server` call. CMake supplies a distinct name and namespace for each plot target to keep their clients separate. If the name is already in use, the script stops before removing the output directory `temp/`.
 
 The `--gnuplot-rtl` option is an `xqry` parameter that reverses gnuplot's X axis (`set xrange [720:0]`). The effect is that the freshest samples appear on the right side of the window, and older ones scroll to the left - similar to the classic ECG printout on paper tape.
 
@@ -138,7 +141,7 @@ The algorithm requires two sets of FIR coefficients, stored as text files (`bp_c
 
 #### The band-pass filter - `gen_bp_coef.py`
 
-Step 1 of the algorithm requires a filter that cuts out noise and artifacts outside the QRS band. A passband of 5–15 Hz at fs = 360 Hz produces a response containing the QRS morphology, while attenuating baseline wander (< 5 Hz) and muscle noise (> 15 Hz).
+Step 1 starts from the formula for a 5–15 Hz band-pass FIR filter at 360 Hz. The design aims to suppress high-frequency interference while retaining the energy of the QRS complexes. The short window has a significant effect on the actual response.
 
 The design method is a **windowed sinc**:
 
@@ -148,9 +151,9 @@ h_bp[n] = (h_lp2[n] − h_lp1[n]) · w[n]
 
 where:
 
-* `h_lp[n] = 2·fc·sinc(2·fc·(n−M))` - the ideal low-pass filter
+* `h_lp[n] = 2·fc·sinc(2·fc·(n−M))` is an ideal low-pass filter with normalized `sinc(x) = sin(πx)/(πx)` and `sinc(0) = 1`.
 * `w[n] = 0.54 − 0.46·cos(2πn/(N−1))` - the Hamming window, damping Gibbs effects
-* `M = (N−1)/2 = 12` - the filter's center point (group delay = 12 samples)
+* `M = (N−1)/2 = 12` is the center of the filter. Its group delay is 12 samples, or 33.3 ms at 360 Hz.
 
 Parameters:
 
@@ -166,12 +169,14 @@ Running the script:
 ```bash
 cd examples/ecg/rec205
 python3 gen_bp_coef.py
-# Saved 25 coefficients to bp_coef.txt
-# Coefficients: [-2, -2, -1, 0, 3, 8, 14, 23, 32, 41, 49, 54, 56, ...]
-# Sum (DC gain): 5 / 1000 = 0.0050
+# Zapisano 25 wspolczynnikow do .../examples/ecg/rec205/bp_coef.txt
+# Wspolczynniki: [-2, -2, -1, 0, 3, 8, 14, 23, 32, 41, 49, 54, 56, 54, 49, 41, 32, 23, 14, 8, 3, 0, -1, -2, -2]
+# Suma (wzmocnienie DC): 494 / 1000 = 0.4940
 ```
 
-The coefficients are symmetric about the center (n=12), confirming the filter's linear phase - an essential property when analyzing ECG, since it guarantees no phase distortion of the QRS morphology.
+The script reproduces `examples/ecg/rec205/bp_coef.txt` and `test/IntegrationTest/ecg_qrs/bp_coef.txt` byte for byte. Symmetry about `n = 12` gives the filter linear phase and a constant group delay of 12 samples.
+
+At 360 Hz, 25 samples span about 69.4 ms. A single 5 Hz cycle takes 72 samples. Truncating `h_lp2 − h_lp1` to 25 samples with a Hamming window retains mostly the positive main lobe. The weights sum to 0.4927 before rounding and 494 after scaling and rounding. **Step 1 alone acts as a low-pass filter.** Its peak gain occurs at DC (`494/1000 = 0.494`, −6.13 dB). The gains at 5, 10, 15, and 30 Hz are 0.478 (−6.42 dB), 0.428 (−7.37 dB), 0.350 (−9.13 dB, 3.0 dB below DC), and 0.073 (−22.7 dB). From 40 Hz up to Nyquist, the gain stays below 0.0046 (−46.8 dB), including 0.0033 (−49.5 dB) at 50 Hz and 0.0020 (−54.0 dB) at 60 Hz. Step 2 removes the DC component and attenuates slow baseline drift.
 
 #### The differentiating filter - `gen_d_coef.py`
 
@@ -181,31 +186,34 @@ Step 2 of the algorithm applies a filter that emphasizes the steep edges of the 
 y[n] = (1/8T) · (−x[n−4] − 2·x[n−3] + 2·x[n−1] + x[n])
 ```
 
-Coefficients (from oldest to newest sample):
+The file `d_coef.txt` lists the coefficients from the oldest sample to the newest.
 
 ```
 h = [−1, −2, 0, 2, 1]
 ```
 
-Filter properties:
+At 360 Hz the differentiating filter has the following properties.
 
 | Property           | Value                                           |
 | -------------------- | ------------------------------------------------- |
-| Sum of coefficients  | 0 (zero DC gain - eliminates offsets)     |
-| Maximum response | f ≈ 10–25 Hz (the QRS-edge range)                  |
-| Scale factor (1/8T) | 360/8 = 45 Hz (ignored - does not affect detection) |
+| Sum of coefficients | 0, eliminating the DC component passed by step 1 |
+| Step 2 alone (`d_coef`) | Approximately linear rise in the QRS band. Gain is 1.38 at 10 Hz, 2.04 at 15 Hz, and 3.22 at 25 Hz, peaking at 5.20 at 60 Hz. |
+| Steps 1 and 2 in series (`bp_coef/1000 * d`) | Zero at DC, peak of 0.716 at 16.1 Hz, −3 dB band of 8.2–24.6 Hz. At and above 40 Hz the gain is at most 0.021 (−30.8 dB relative to the peak). |
+| Scale factor (1/8T) | 360/8 = 45 Hz, omitted because the thresholds are relative |
 
 ```bash
 cd examples/ecg/rec205
 python3 gen_d_coef.py
-# Saved 5 coefficients to d_coef.txt
-# Coefficients: [-1, -2, 0, 2, 1]
-# Sum (DC gain): 0  (should be 0)
+# Zapisano 5 wspolczynnikow do .../examples/ecg/rec205/d_coef.txt
+# Wspolczynniki: [-1, -2, 0, 2, 1]
+# Suma (wzmocnienie DC): 0  (powinno byc 0)
 ```
+
+The file matches `examples/ecg/rec205/d_coef.txt` and `test/IntegrationTest/ecg_qrs/d_coef.txt`. Together the first two stages form a band-pass filter with zero DC gain and a −3 dB band of 8.2–24.6 Hz. The RQL window `bp_out@(1,5)` puts the newest sample at index 0 and the oldest at 4. Multiplication by `df[_]` therefore reverses the sign of the derivative relative to the formula above. Squaring in step 3 cancels the reversal because `(−d)² = d²`.
 
 ### Implementing the pipeline in RQL - `rec205-detect.rql`
 
-The file `rec205-detect.rql` implements the complete five-stage pipeline for both ECG channels (MLII and V1):
+The file `rec205-detect.rql` reads both ECG channels, applies the five stages to `MLII`, and joins the detection signal with both raw channels in `detect_out`.
 
 ```rql
 # Keep windows extracted automatically from FROM in memory
@@ -219,7 +227,7 @@ DECLARE d_coef INTEGER[5]   STREAM df,  1 TEXTFILE 'd_coef.txt' LOOP
 SELECT ecg.MLII            STREAM mlii    FROM ecg VOLATILE
 SELECT ecg.V1              STREAM v1      FROM ecg VOLATILE
 
-# 1. Band-pass filter (5-15 Hz) - 25-tap FIR convolution
+# 1. 25-tap FIR convolution designed from a 5-15 Hz band-pass response
 SELECT mlii[_]*bpf[_]      STREAM bp_acc  FROM mlii@(1,25)+bpf VOLATILE
 SELECT int(bp_acc[0]/1000) STREAM bp_out  FROM SUMC(bp_acc) VOLATILE
 
@@ -227,7 +235,7 @@ SELECT int(bp_acc[0]/1000) STREAM bp_out  FROM SUMC(bp_acc) VOLATILE
 SELECT bp_out[_]*df[_]     STREAM d_acc   FROM bp_out@(1,5)+df VOLATILE
 SELECT int(d_acc[0])       STREAM d_out   FROM SUMC(d_acc) VOLATILE
 
-# 3. Squaring (/1000 prevents int32 overflow)
+# 3. Square first, then scale by 1/1000: (d_out[0]^2)/1000
 SELECT d_out[0]^2/1000     STREAM sq_out  FROM d_out VOLATILE
 
 # 4. Moving-window integration over 30 samples (~83 ms)
@@ -249,11 +257,13 @@ The compiler extracts windows and reducers from a compound `FROM` clause into co
 
 Each coefficient file holds one record. `LOOP` rereads it also under `xretractor -u`, so the run ends at the end of the recording rather than after the first period of the `bpf` and `df` streams - see [Read options](../query-language-construction/declare-command-read-options.md#loop).
 
-The `bp_acc[0]/1000` division in step 1 compensates for the integer scale of the band-pass filter coefficients. The second `/1000`, after exponentiation in step 3, limits value growth; without it, `d_out[0]^2` could exceed the `int32` range (2,147,483,647) for typical ECG amplitudes.
+In step 1, `bp_acc[0]/1000` compensates for the integer coefficient scale. In step 3, `^` binds more tightly than `/`. The compiler emits `POWER` before `DIVIDE`, so `d_out[0]^2/1000` evaluates as `(d_out[0]^2)/1000`. **Division cannot prevent overflow of the square.** The evaluator checks each `INTEGER` result separately (`src/retractor/lib/expressionEvaluator.cpp`, `int_overflow_returns_null` in `ut_expeval`). At ±46340 the square is 2,147,395,600 and the result is `2147395`. At ±46341 the square would be 2,147,488,281, above `INT_MAX`. Both the square and the division then return `NULL`.
 
-The pipeline computes in integer arithmetic, so every reducer result returns to `INTEGER` through an explicit `int(...)` (short for `to_integer`). `SUMC` and `AVG` over an `INTEGER` field yield `RATIONAL`; without the cast the denominators grow from stage to stage (`/1000`, squaring, the 30-sample average) until `boost::rational<int>` overflows without warning.
+Across all 650,000 samples of record 205, `d_out` ranges from −117 to 158 and its square is at most 24,964. Scaling after squaring keeps `sq_out` in 0–24, `mwi` in 0–6, and `mwi_thr` in 0–1. For much larger amplitudes, rescale before squaring or convert to `DOUBLE`.
 
-The output expression `(mwi[0]-mwi_thr[0]*2)*5` implements the adaptive threshold: the value is positive only when the MWI envelope exceeds twice the current moving average - indicating a detected QRS. The `×5` multiplier scales the detection signal to a range visually comparable to the raw ECG on the chart.
+`SUMC` and `AVG` over `INTEGER` return `RATIONAL` (`boost::rational<int>`). The pipeline converts reducer results back to `INTEGER` with `int(...)`, short for `to_integer`. If a reduced numerator or denominator exceeds the signed 32-bit range, the evaluator returns `NULL` and subsequent arithmetic propagates it (`checkedArith.hpp`, `rational_overflow_returns_null` in `ut_expeval`). Without the casts, denominators can grow from 1000 in `bp_out` and `d_out` to 1,000,000,000 in `sq_out`. A denominator can then exceed `INT_MAX` in `AVG(sq_out@(1,30))`, giving `NULL` in `mwi` and the detection field. See [Field Expressions and Scalar Functions](../query-language-construction/select-command/field-expressions-and-scalar-functions.md). At `3802afbb` the example file contains the same RQL statements with older comments about overflow.
+
+The expression `(mwi[0]-mwi_thr[0]*2)*5` is positive only when the envelope exceeds twice the current moving average. Multiplication by five makes the detection signal easier to see alongside the raw ECG channels.
 
 ### Running it - ninja ecg-detect-qrs
 
@@ -264,49 +274,54 @@ cd build/Debug
 ninja ecg-detect-qrs
 ```
 
-CMake expands this target into the command:
+The `ecg-detect-qrs` target in `src/CMakeLists.txt` depends on `ecg-clean`, `xretractor`, and `xqry`. It runs in `examples/ecg/rec205` alongside `rec205`, `bp_coef.txt`, `d_coef.txt`, and `rec205-detect.rql`. CMake sets `RDB_NAMESPACE=ecg_detect_qrs`, points `XRETRACTOR` and `XQRY` to the built executables, and invokes the script as follows.
 
 ```bash
-scripts/xplot.sh detect_out rec205-detect.rql 720,-400,400 --gnuplot-rtl
+../../../scripts/xplot.sh detect_out rec205-detect.rql 720,-50,400 --gnuplot-rtl ecg_detect_qrs
 ```
 
 Meaning of the parameters:
 
 | Parameter            | Meaning                                          |
 | ------------------- | -------------------------------------------------- |
-| `detect_out`        | The name of the output stream (3 fields)               |
-| `rec205-detect.rql` | The query file with the pipeline above                  |
-| `720`               | Window width: 720 samples = 2 seconds at 360 Hz |
-| `−400,400`          | Y-axis range in ADC units (≈ ±2 mV)           |
-| `--gnuplot-rtl`     | Newest samples on the right (right-to-left)    |
+| `detect_out` | Output stream with fields `detect_out_0` through `detect_out_2`, labeled `[detect-out-0]` through `[detect-out-2]` by gnuplot |
+| `rec205-detect.rql` | Query file in `examples/ecg/rec205` |
+| `720` | 720 samples, or 2 seconds at 360 Hz |
+| `-50,400` | Vertical range in ADC units, chosen to show the initial traces and small pulses. Later excursions reach −311 for `mlii-900` and −182 for `v1-900`. |
+| `--gnuplot-rtl` | Newest samples on the right (`set xrange [720:0]`), scrolling right to left |
+| `ecg_detect_qrs` | Instance name for `xretractor --name` and `xqry --server` |
 
-The `xplot.sh` script starts `xretractor` in the background (compiling and executing the queries), then pipes the `detect_out` stream through `xqry` into `gnuplot` in continuous mode. The `gnuplot` window refreshes with every new batch of samples.
+The script checks compilation (`xretractor rec205-detect.rql -c -r`), the availability of `gnuplot`, and whether the instance is already running (`xqry --server ecg_detect_qrs -l`) before removing `temp/`. It starts `xretractor rec205-detect.rql --name ecg_detect_qrs -k -r` in the background, waits for its own instance, then pipes `xqry --server ecg_detect_qrs -s detect_out -p 720,-50,400 --gnuplot-rtl` to `gnuplot` through a FIFO. Closing the window or terminating a process triggers cleanup.
+
+The compiled plan reports `tail=359` and `origin=236` for `detect_out`. For the first 595 slots (about 1.65 s at 360 Hz), `xqry` shows missing values as `NaN` in gnuplot. The first valid record corresponds to sample 236. The `it_ecg_qrs-run` integration test uses a related plan, `rec205-qrs.rql`, with a 2,000-sample prefix (`ecgdata`), a `bp_dec` node, and `mwi*5` in place of `V1` in `qrs_out`. To reproduce `detect_out` and its plot, run `rec205-detect.rql` separately with `ninja ecg-detect-qrs` or with `xretractor` and `xqry` in the data directory.
 
 ### Figure description - the gnuplot window
 
-<figure><img src="../assets/ninja-ecg-detect-qrs.png" data-pdf-width="58%" alt="gnuplot QRS-detection window: MLII, V1, and the detection signal on record 205"><figcaption><p>Fig. 61. The gnuplot window from running <code>ninja ecg-detect-qrs</code> - MIT-BIH record 205, 720 samples (2 s), RTL</p></figcaption></figure>
+<figure><img src="../assets/ninja-ecg-detect-qrs.png" data-pdf-width="58%" alt="Historical QRS plot of MLII, V1, and detection pulses for record 205 with a vertical range of −400 to 400"><figcaption><p>Fig. 61. The <code>detect_out</code> stream for MIT-BIH record 205, 720 samples over 2 s, scrolling right to left. This screenshot predates the change from −400…400 to <code>720,-50,400</code> in <code>ninja ecg-detect-qrs</code>.</p></figcaption></figure>
 
-In Fig. 61, three signals are visible, corresponding to the three fields of the `detect_out` stream:
+The three traces correspond to the fields of `detect_out`. In the legend, `xqry` replaces underscores with hyphens. The current vertical range of −50 to 400 enlarges the small detection pulses.
 
-**\[detect-out-0] red line - MLII centered (mlii − 900)**
+**\[detect-out-0] Red line, raw MLII (`mlii[0]-900`)**
 
-The raw ECG signal from lead MLII, shifted by the 900 ADC baseline point so that the zero axis corresponds to the isoline. Two sharp spikes (amplitude ≈ 280 ADC ≈ 1.4 mV) around samples 520 and 350 from the right edge represent two consecutive QRS complexes. The clear QRS morphology, with a dominant R peak, confirms the band-pass filter is working correctly - noise has been suppressed while the peak retained its amplitude.
+Subtracting 900 ADC units leaves the local baseline at about +25 to +40. The median for the recording is 957 and the nominal zero in the header is 1024. On the reversed X axis, three complete R peaks appear near 715, 477, and 237, with a fourth entering at the right edge near 0. The peaks reach about 270–290 on the plot, or 1170–1190 ADC units. That is about 240–260 units (1.2–1.3 mV) above the local baseline. Filtering affects only the detection branch.
 
-**\[detect-out-1] blue line - V1 centered (v1 − 900)**
+**\[detect-out-1] Blue line, raw V1 (`v1[0]-900`)**
 
-The signal from lead V1 of the same recording. QRS morphology in V1 is, as a rule, less pronounced than in MLII, which is visible in the figure - the blue signal shows a smaller R-peak amplitude at similar QRS time positions. Having both channels available at once allows distinguishing supraventricular contractions (APC) from ventricular ones (PVC), since ventricular QRS complexes show a distinct morphology in V1.
+The local baseline is about +10 to +30 and the recording median is 939. At the MLII peaks, V1 shows smaller, mostly negative deflections down to about −14 to −32, followed by small positive waves up to +45 to +50. V1 provides context for comparing beat shapes. The query leaves it unfiltered.
 
-**\[detect-out-2] green line - the QRS detection signal ((mwi − 2·mwi\_thr) × 5)**
+**\[detect-out-2] Green line, QRS detection signal (`(mwi[0]-mwi_thr[0]*2)*5`)**
 
-The algorithm's output signal. A **positive** value means a detected QRS complex - the moving-window-integration envelope exceeded twice the adaptive threshold. In the figure, two clear positive pulses are visible, coinciding in time with the QRS peaks on the MLII channel. Between beats, the line stays close to zero or slightly below - confirming the detector's specificity.
+A positive value means `mwi > 2·mwi_thr`. The three stepped pulses at +5 and +10 begin about 9–10 samples to the right of the MLII peaks and span 31–38 samples (86–106 ms). The FIR group delays (12 and 2 samples) and the causal 30-sample average contribute to this timing. Between beats the trace returns to zero. Here `mwi` takes the integer values 0, 1, and 2, and `mwi_thr` is zero. Across the full recording, `detect_out[2]` ranges from −10 to +30.
 
-The gap between the two visible QRS complexes is approximately 170 samples, which at 360 Hz gives:
+**Reading the plot and checking the annotations**
+
+The visible peaks and the onsets of successive green pulses are about 237–241 samples apart. At 360 Hz this gives
 
 ```
-RR ≈ 170 / 360 ≈ 0.47 s  →  HR ≈ 127 bpm
+RR ≈ 240 / 360 ≈ 0.67 s  →  HR ≈ 90 bpm
 ```
 
-This value falls within the range of ventricular tachycardia (VT, 79–216 bpm) recorded in record 205, suggesting that the visualized fragment of the recording comes from one of the 6 VT episodes noted by the MIT-BIH cardiologists.
+`detect_out` indicates threshold crossings and lets us estimate heart rate. **It cannot classify beats or rhythms.** For that, compare the sample indices with the annotations in `205.atr` or add classification stages (Fig. 62). The early beats shown in Fig. 61, near samples 229, 466, 707, and 945, are annotated as normal sinus rhythm (`(N`, beats `N`, 80–99 bpm). The six VT episodes in record 205 occur later. The first begins at `04:58`, sample `107561`.
 
 ### Process flow diagram
 

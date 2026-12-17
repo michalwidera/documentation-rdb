@@ -45,7 +45,7 @@ Expected output:
 { dst_0:160 }
 ```
 
-`-u` stops at EOF; `-k` skips the final keypress wait. Without `-u`, a source can wrap and the process needs stopping. The interval `1/2` means one sample every half second. Repeating the whole example creates a new directory with `mktemp`, keeping the results of previous runs separate.
+`-u` (`--until-eof`) forces `ONESHOT` on declared sources without `LOOP` (here, only `src`) and stops processing when the first of them runs out of data. Sources with `LOOP` keep wrapping. See [Read Options](../query-language-construction/declare-command-read-options.md#loop) and [clock-free batch processing](../appendices/command-line-options/xretractor.md#clock-free-batch-processing). The `-k` (`--noanykey`) flag disables interruption by a terminal keypress, protecting runs without a `-m` limit from accidental stops. Without `-u`, files wrap at EOF unless they explicitly specify `ONESHOT`, in which case they return `NULL` records after EOF. In either case, stop the process yourself or set a limit with `-m`. The interval `1/2` means one sample every half second. Each time you repeat the example, `mktemp` creates a fresh directory to keep the results separate.
 
 `size` confirms the record count and record size; `list 8` shows the values in storage order. The compiler assigned the field name `dst_0` to the expression `a*2`. The file `results/dst` contains binary data; `results/dst.desc` describes its `INTEGER` field. Use `xtrdb` or [offline Storage](../appendices/python-jupyter-api.md) to interpret the data with its descriptor and metadata.
 
