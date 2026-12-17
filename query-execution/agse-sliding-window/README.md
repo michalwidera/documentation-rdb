@@ -76,7 +76,7 @@ The window is stamped by the interval **end**: the record with logical index `n`
 
 With `k = |w|`, emitted windows do not overlap, but their partition need not start at the source's first element. For `@(3,3)`, the first complete record has index 1 and spans positions 1..3. Changing the sign of `w` reverses field order without changing the phase; pair alignment during deserialization is shown in the [serialization example](serialization-example.md).
 
-AGSE emits only complete windows. Initial slots in which the window would reach before the start of the source **are not records and have no definition** - they form the `origin=` reported in the plan. Slots in which the window is defined but its newest field has not yet been produced form the `tail=`. A genuine `NULL` in source data remains an element of the complete window. The formal tail and history capacity bounds are given in [Tails, Logical Origins and Operator Observability](../../mathematical-foundations/operator-tails-and-observability.md).
+AGSE emits only complete windows. Initial slots in which the window would reach before the start of the source **are not records and have no definition** - they form the `origin=` reported in the plan. Slots in which the window is defined but its newest field has not yet been produced form the `tail=`. A genuine `NULL` in source data remains an element of the complete window. See [Tails, Logical Origins and Operator Observability](../../mathematical-foundations/operator-tails-and-observability.md) for how to read both values from the plan and check history requirements.
 
 ## Examples
 

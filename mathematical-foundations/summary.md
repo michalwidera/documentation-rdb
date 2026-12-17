@@ -6,7 +6,7 @@ The Python prototypes described in [Model Implementation](model-implementation.m
 
 Exact index mappings require rational arithmetic until an integer index is determined by floor or ceiling. A floating-point approximation can select a different sample at an interval boundary. The code must also check the range of its numeric types.
 
-Causal execution distinguishes logical origin, startup tail, and history capacity. An optimization rule may preserve records and their indices while reducing the wait for the result. [Tails, Logical Origins and Operator Observability](operator-tails-and-observability.md) explains these boundaries.
+In the plan listing, `origin` and `tail` tell you when the first record appears. History capacity determines how many records to keep for downstream computations. See [Tails, Logical Origins and Operator Observability](operator-tails-and-observability.md) for an example.
 
 These foundations support the interpretation of [RQL operators](../query-language-construction/) and [compilation passes](../query-compilation/compilation-passes.md). The [short example](../system-installation/running.md#standalone-a-file-until-eof) is sufficient for a first run; the proofs are primarily useful when analyzing semantics or changing the optimizer. Publication [\[3\]](../references.md#3) presents the historical derivation of the method, whose background is covering-system theory [\[4\]](../references.md#4).
 

@@ -132,7 +132,7 @@ When the binary has `RDB_BENCH_PROBE=ON` and `RDB_BENCH_PLAN` is set during comp
 REWRITE_APPLIED r1=<count> r2=<count> r3=<count>
 ```
 
-The counters are reset before every compiler invocation. `r1` is the number of successful `(A > i) # (B > k) -> (A # B) > (i + k)` rewrites. `r2` is the number of unique `STREAM_ADD` nodes for which the canonical plan fingerprint actually swapped the children. `r3` is the number of simplifications in field programs and `RULE` conditions: constant folds, combined constant tails, removed neutral elements, and replacements of a repeated exact factor by a power (`E*E*E -> E^3`). That last rule covers only the `BYTE`, `INTEGER`, `UINT`, and `RATIONAL` types; it does not rewrite `FLOAT` or `DOUBLE` multiplication. The counters describe applied rewrites, not speedup. With `RDB_BENCH_PROBE=OFF`, the counter code is absent from the binary and no `REWRITE_APPLIED` line is emitted.
+The compiler resets the counters before each invocation. `r1` counts applied shift simplifications in interleaves. `r2` counts distinct `STREAM_ADD` nodes whose operands the compiler swapped during plan comparison. `r3` is the number of simplifications in field programs and `RULE` conditions: constant folds, combined constant tails, removed neutral elements, and replacements of a repeated exact factor by a power (`E*E*E -> E^3`). That last rule covers only the `BYTE`, `INTEGER`, `UINT`, and `RATIONAL` types; it does not rewrite `FLOAT` or `DOUBLE` multiplication. The counters describe applied rewrites, not speedup. With `RDB_BENCH_PROBE=OFF`, the counter code is absent from the binary and no `REWRITE_APPLIED` line is emitted.
 
 ## Inspecting a variant manually
 
@@ -157,7 +157,7 @@ The directory name is only a convenience; the information read from the binary i
 
 ## Variant tests
 
-Disabling an optimization can intentionally change plan structure and the availability of tests that require a particular shape. It must not change the value part of the result: interval, logical origin, public descriptor, records with null maps, or materialization policy. The startup tail has the weaker guarantee described below.
+Disabling an optimization can change the plan structure and the availability of tests that require a particular shape. Compare the query outputs in both variants.
 
 CTest assigns `requires_*` labels to tests that need a specific optimization and can disable them for an incompatible configuration. The `expected_ablation_failure` label then describes the expected unavailability of a plan-shape test, not permission for semantic divergence.
 
@@ -172,7 +172,7 @@ Use the following procedure to assess a failure:
 
 The `it_optimizer_ablation-build-info` test verifies that the information reported by the binary matches the CMake configuration. The other `it_optimizer_ablation-*` tests check plan structures and semantic comparisons between variants.
 
-A variant with an optimization disabled may change plan structure, but it must not change values, `NULL` maps, the public descriptor, logical origin, or materialization policy. A correct plan rewrite may shorten the tail, but it must not cause emission before the data is available. Any other divergence is a regression, not an admissible property of a variant.
+If the plans start emitting records in different slots, compare the data by logical index. Treat changes in values, `NULL` maps, public descriptors, logical origins, or materialization policies as regressions.
 
 ## Packaging
 

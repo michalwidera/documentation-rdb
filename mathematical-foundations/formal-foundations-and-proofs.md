@@ -287,139 +287,9 @@ c_{n} = \left( b_{\left\lfloor n\Delta_{a}/\Delta_{b} \right\rfloor},\ a_{n} \ri
 
 Both streams carry ∆<sub>c</sub> = ∆<sub>a</sub>. They therefore coincide up to the order of the joined attributes. ∎
 
-### Interleaving alignment method
+### Interleave operand order
 
-The interleaving operation is not commutative in general: since 0 < z < 1, at n = 0 the equality branch of the interleaving definition always applies, so the stream φ(A, B) begins with element b₀, while the stream φ(B, A) begins with element a₀. Interleaving is, however, equivariant with respect to time shifts matched to the streams' rates - which is valuable for query-plan optimization.
-
-In the causal realization a stream has the form \\(\widehat{S}=((s_n,\Delta),W_S)\\), where \\(W_S\\) is its startup tail.
-
-The tail of an interleave with interval \\(\Delta_c=\Delta_a\Delta_b/(\Delta_a+\Delta_b)\\) follows from the operator definition.
-
-Record \\(i\\) of \\(\varphi(A,B)\\) carries the content of record \\(j(i)\\) of exactly one component - the one the interleave definition selects in slot \\(i\\). Write \\(\Delta_{s(i)}\\) and \\(W_{s(i)}\\) for the interval and tail of the selected component. Record \\(j(i)\\) is determined at time \\(\bigl(j(i)+1+W_{s(i)}\bigr)\Delta_{s(i)}\\), while consumer slot \\(i\\) ends at \\((i+1+W)\Delta_c\\). The causality condition for every \\(i\\) is:
-
-\\[
-W\ge
-\left\lceil\frac{\bigl(j(i)+1+W_{s(i)}\bigr)\Delta_{s(i)}}{\Delta_c}\right\rceil
--1-i
-\\]
-
-Let \\(\Delta_a/\Delta_b=p/q\\), where \\(p,q\in\mathbb{N}_{>0}\\) and \\(\gcd(p,q)=1\\). Both the component selection and the residue determining \\(j(i)\\) repeat with period \\(p+q\\), so the maximum of the right-hand side over **one** period is the maximum over all records:
-
-\\[
-W_{\varphi(A,B)}
-=\max_{0\le i<p+q}\left(
-\left\lceil\frac{\bigl(j(i)+1+W_{s(i)}\bigr)\Delta_{s(i)}}{\Delta_c}\right\rceil
--1-i
-\right)
-\\]
-
-The formula is **exact**: it neither overshoots nor undershoots the event-model bound. Periodicity of the requirements means that the maximum over \\([0,\,p+q)\\) equals the maximum over every full period starting at any threshold, including the stream's logical origin.
-
-For \\(L=p+q\\) and nonnegative tails \\(W_A,W_B\\), this maximum has a **closed form**:
-
-\\[
-W_{\varphi(A,B)}
-=\max\left(
-\left\lceil\frac{W_A L}{q}\right\rceil,\;
-\left\lceil\frac{(1+W_B)L+p-1}{p}\right\rceil-1
-\right)
-\\]
-
-To derive it, consider the positions of each component's records in the interleave:
-
-\\[
-r_A(j)=\left\lceil\frac{(j+1)L}{q}\right\rceil-1,
-\qquad
-r_B(k)=\left\lfloor\frac{kL}{p}\right\rfloor
-\\]
-
-Substituting \\(r_A(j)\\) into the availability condition gives a difference of two ceilings. Its maximum is \\(\lceil W_A L/q\rceil\\), attained at \\(j=q-1\\), in the period's last slot. For B the requirement is \\(\lceil(k+1+W_B)L/p\rceil-1-\lfloor kL/p\rfloor\\). Since \\(\gcd(L,p)=1\\), the residue \\(kL\bmod p\\) visits every value from 0 to \\(p-1\\). The maximum occurs at residue \\(p-1\\) and gives the formula's second term. This also covers \\(p=1\\), whose only residue is 0.
-
-`exactInterleaveTail_closed` in `InterleaveTailExact.lean` formalizes equality with the phase maximum; `exactInterleaveTail_exact` states that the maximum is the smallest tail satisfying the availability condition from any threshold onward. `HashStartupLatency()` computes the closed form for every period without scanning it. For zero input tails, \\(W_{\varphi(A,B)}=\lceil(L-1)/p\rceil\\).
-
-The shift \\(\tau_m\\) does not change the emitted record sequence, but it does change the **index** at which that sequence appears: record \\(n\\) carries the content of record \\(n-m\\). Records with an index below \\(O_S+m\\) have no definition, hence
-
-\\[
-O_{\tau_m(S)}=O_S+m,
-\qquad
-W_{\tau_m(S)}=\max\left(0,\;W_S-m\right)
-\\]
-
-The tail **decreases**: record \\(n-m\\) is older than the current one and therefore all the more available - the slot deficit is \\(W_S-m\\) and is constant. Details and measurement: [Tails, logical origins and operator observability](operator-tails-and-observability.md).
-
-> **✅ Note**
->
-> **Theorem (R1, commuting a shift with an interleave).** If numbers i, k ∈ ℕ are chosen such that i·∆<sub>a</sub> = k·∆<sub>b</sub> (both arguments shifted by the same amount of time), then interleaving the shifted streams and the interleaving of the original streams shifted by the sum of these numbers have **the same record sequence, the same interval and the same logical origin**. Their tails satisfy an inequality - the factored side is never the later one.
-
-Formally, with \\(L:=i+k\\):
-
-\\[
-\operatorname{Obs}\Bigl(\varphi\bigl(\tau_{i}(A),\tau_{k}(B)\bigr)\Bigr)
-=\operatorname{Obs}\Bigl(\tau_{i+k}\bigl(\varphi(A,B)\bigr)\Bigr),
-\qquad i\Delta_{a}=k\Delta_{b},\quad i,k\in\mathbb{N}
-\\]
-
-\\[
-W_{\mathrm{RHS}}=\max\left(0,\;W_{\varphi(A,B)}-L\right)\le W_{\mathrm{LHS}}
-\\]
-
-where \\(\operatorname{Obs}\\) is the value part of the observation (interval, logical origin, record sequence with its `NULL` map, descriptor, gap trace, materialization policy) - see [Tails, logical origins and operator observability](operator-tails-and-observability.md).
-
-**Proof.**
-
-*Interval.* Both sides arise from the same interleave, so both have \\(\Delta_c=\Delta_a\Delta_b/(\Delta_a+\Delta_b)\\).
-
-*Auxiliary step.* The assumption \\(i\Delta_a=k\Delta_b\\) gives
-
-\\[
-\frac{i\Delta_a}{\Delta_c}
-=\frac{i\Delta_a(\Delta_a+\Delta_b)}{\Delta_a\Delta_b}
-=\frac{i\Delta_a}{\Delta_b}+i
-=k+i
-=L\in\mathbb{N},
-\\]
-
-and symmetrically \\(k\Delta_b/\Delta_c=L\\). Shifting each argument by its own number of slots therefore corresponds to **the same** number \\(L\\) of result slots.
-
-*Record sequence and logical origin.* Within one period the interleave takes \\(i\\) records from A and \\(k\\) records from B, filling exactly \\(L=i+k\\) slots of C. Shifting A by \\(i\\) and B by \\(k\\) therefore moves the mapping threshold of both components by exactly \\(L\\) result slots without changing their relative phase: \\(O_{\mathrm{LHS}}=O_{\varphi(A,B)}+L=O_{\mathrm{RHS}}\\). The content of a record at a given logical index is the same on both sides, because the choice of component depends only on phase, which is unchanged.
-
-*Tails.* Let \\(s(n)\in\\{A,B\\}\\) denote the component selected in phase \\(n\\), and \\(j(n)\\) its index. Write the shifts as \\(t_A=i\\) and \\(t_B=k\\). After shifting, the component tail is \\(W_s^{\prime}=\max(0,W_s-t_s)\ge W_s-t_s\\). The intervals and the choice of component and its index in each interleave phase remain unchanged. Let \\(R_n\\) be the availability requirement from the phase formula above for tails \\(W_A,W_B\\), and \\(R_n^{\prime}\\) the requirement for \\(W_A^{\prime},W_B^{\prime}\\). The auxiliary step gives \\(t_s\Delta_s/\Delta_c=L\in\mathbb{N}\\) for both components. Monotonicity of the ceiling and its compatibility with shifts by the integer \\(L\\) give, in every phase:
-
-\\[
-\begin{aligned}
-R_n^{\prime}
-&=\left\lceil
-\frac{(j(n)+1+W_{s(n)}^{\prime})\Delta_{s(n)}}{\Delta_c}
-\right\rceil-1-n\\\\
-&\ge\left\lceil
-\frac{(j(n)+1+W_{s(n)}-t_{s(n)})\Delta_{s(n)}}{\Delta_c}
-\right\rceil-1-n
-=R_n-L.
-\end{aligned}
-\\]
-
-We take the maximum over the same full period \\(p+q\\), since the shifts do not change the interval ratio. Using nonnegativity of tails as well, we obtain:
-
-\\[
-W_{\mathrm{LHS}}
-\ge\max\left(0,\max_{0\le n<p+q}R_n-L\right)
-=\max\left(0,W_{\varphi(A,B)}-L\right)
-=W_{\mathrm{RHS}}.
-\\]
-
-The closed form equals the phase maximum for every period, so this argument covers all interval ratios. ∎
-
-> **⚠️ Scope of the theorem**
->
-> Equality of tails **does not hold**. Counterexample: \\(\Delta_a=1/10\\), \\(\Delta_b=1/5\\), \\(W_A=W_B=0\\), \\(W_{\varphi(A,B)}=2\\), \\(i=2\\), \\(k=1\\), \\(L=3\\). Then \\(W_{\mathrm{LHS}}=2\\) while \\(W_{\mathrm{RHS}}=\max(0,2-3)=0\\). The unfactored side reads its components **after** their own shift, so it waits longer for the same content; the factored side reads it directly from the interleave.
->
-> Practical consequence: the rewrite rule \\(\varphi(\tau_i(A),\tau_k(B))\to\tau_{i+k}(\varphi(A,B))\\) is a **latency optimization**, not a neutral rewrite. It preserves the entire value part of the observation and never emits a record before its dependencies are determined, but the result is ready sooner.
->
-> In RQL, preserving values while shortening a tail depends on each record's value coming solely from the records it reads. A `?VAR` read also depends on previous slots, so the compiler skips R1 in any plan that declares a `VAR`. This includes plans that can receive a `DO SET` rule later. See [Compilation Passes](../query-compilation/compilation-passes.md#factormatchedhashtimemoves).
->
-> Regressions guarding this scope: `it_r1_identity_nulls`, `it_optimizer_ablation-factor-name-collision-semantic`.
-
-In the compiler, additional invariants preserve public stream field names, null value maps, and the materialization policy.
+The order of the operands matters. For streams starting at index 0, the first record of `A # B` comes from B, and the first record of `B # A` comes from A.
 
 ## Why this matters
 
@@ -427,7 +297,7 @@ These properties establish the boundaries of correct stream transformations:
 
 * **Theorems 1 and 2** establish coverage of sample positions by interleaving and recovery of both components by de-interleaving, preserving the order within each component.
 * **The rational variant** allows exact index mappings. The implementation must also check the limits of its numeric representation.
-* **Operator properties** determine permitted rewrites and limits on interpretation. In particular, R1 preserves the value part of the observation but may reduce the startup tail, while interleaving does not preserve the general event order across its components.
+* **Order** matters when interpreting the result. Swapping the operands of a sum changes the field order. An interleave preserves record order within each input but may change the order of events from different sources.
 
 The branch of mathematics in which these equations are situated is the theory of covering systems [\[4\]](../references.md#4) within number theory. The paper [A Deterministic Method for Processing Data Sequences](https://www.academia.edu/1840563/Deterministyczna_metoda_przetwarzania_ciagow_danych) [\[3\]](../references.md#3) presents the historical derivation of the method.
 
@@ -437,7 +307,7 @@ The branch of mathematics in which these equations are situated is the theory of
 
 ## Connecting proofs to the implementation
 
-The mathematical proofs concern the operator model. Their Lean formalization and the engine tests provide further levels of verification with distinct scopes. The sources are in the code repository's [`math_proofs`](https://github.com/michalwidera/retractordb/tree/master/math_proofs) directory; the [Lean project guide](https://github.com/michalwidera/retractordb/blob/master/math_proofs/README.md) describes tool setup, proof checking, and Verso document generation.
+The table lists the Lean files that prove the properties discussed in this chapter. Engine tests compare selected C++ functions with the model on specific inputs.
 
 | Property | Formalization in `math_proofs/Profs/` |
 | --- | --- |
@@ -445,20 +315,13 @@ The mathematical proofs concern the operator model. Their Lean formalization and
 | Position partition and de-interleaving mappings | [BeattyPartition.lean](https://github.com/michalwidera/retractordb/blob/master/math_proofs/Profs/BeattyPartition.lean), [Deinterleave.lean](https://github.com/michalwidera/retractordb/blob/master/math_proofs/Profs/Deinterleave.lean) |
 | Exact invertibility | [ExactInvertibility.lean](https://github.com/michalwidera/retractordb/blob/master/math_proofs/Profs/ExactInvertibility.lean) |
 | Event-order counterexample and sum commutativity | [EventOrder.lean](https://github.com/michalwidera/retractordb/blob/master/math_proofs/Profs/EventOrder.lean), [SumCommutativity.lean](https://github.com/michalwidera/retractordb/blob/master/math_proofs/Profs/SumCommutativity.lean) |
-| Matched shifts R1 and causal execution | [ShiftMatching.lean](https://github.com/michalwidera/retractordb/blob/master/math_proofs/Profs/ShiftMatching.lean), [CausalShift.lean](https://github.com/michalwidera/retractordb/blob/master/math_proofs/Profs/CausalShift.lean) |
-| Periodicity, minimality, and closed form of the interleave tail | [InterleaveTailExact.lean](https://github.com/michalwidera/retractordb/blob/master/math_proofs/Profs/InterleaveTailExact.lean) |
-| Origins and minimum tails of sum, difference, deinterleave, AGSE, projection, and record windows | [StartupBoundaries.lean](https://github.com/michalwidera/retractordb/blob/master/math_proofs/Profs/StartupBoundaries.lean) |
-| Composition of origin and tail rules across a plan graph, with operator instances | [PlanComposition.lean](https://github.com/michalwidera/retractordb/blob/master/math_proofs/Profs/PlanComposition.lean), [PlanInstances.lean](https://github.com/michalwidera/retractordb/blob/master/math_proofs/Profs/PlanInstances.lean) |
-| Value preservation after subplan substitution, including R1 | [PlanValues.lean](https://github.com/michalwidera/retractordb/blob/master/math_proofs/Profs/PlanValues.lean) |
 | Machine-arithmetic counterparts of `SOperations.hpp` functions | [CppArith.lean](https://github.com/michalwidera/retractordb/blob/master/math_proofs/Profs/CppArith.lean), [EngineRules.lean](https://github.com/michalwidera/retractordb/blob/master/math_proofs/Profs/EngineRules.lean) |
-
-For the whole plan, `plan_defined_iff_origin` characterizes where records are defined and `plan_rules_least` gives the least admissible tails. `plan_tail_mono` shows that increasing source tails cannot shorten plan tails. The model schedules record `n` at `(n+1+W)·Δ` for tail `W` and interval `Δ`. Theorems `plan_substitution` and `r1_plan_admissible` extend value preservation and non-increasing tails to downstream nodes, including public outputs. They assume `EvalLocal`, meaning that a record's value depends only on the records it reads, and agreement between the unchanged nodes in both plans.
 
 The rewrites in `EngineRules.lean` model selected C++ functions using checked `int`, `int64`, and `__int128` arithmetic. Theorems establish agreement with the model under stated assumptions, including positive normalized intervals and indices in `int` range. They account for saturation at `INT64_MAX` where C++ applies it. The theorems that connect deinterleave to the affine model hold over every input the compiler accepts. The compiler gives the result of a deinterleave the interval `s·o/(o-s)`, where `s` is the interval of the input and `o` the argument, and rejects the plan when `o ≤ s`; `dehash_interval_inverse` proves that the interval relationship of an interleave follows from this rule. That the compiler applies the rule is confirmed by the test `ProofOracle.dehash_interval_inverse`, not by a proof.
 
 1. **Check in Lean.** Run `lake build Profs` in `math_proofs` to check the proofs. `./render.sh` also checks the axiom dependencies of theorems from `Profs.*`. The allowed axioms are `propext`, `Classical.choice`, and `Quot.sound`. The proof of the positive-position partition uses Mathlib's generalized Rayleigh theorem and covers the rational case needed by interleave.
 2. **Generate the oracle.** `./gen-oracle.sh` runs `profs_oracle` and writes tables and hashes of source and toolchain inputs to `test/UnitTest/proofOracle.hpp`. The tables use model definitions and machine-arithmetic rewrites. They include small values and boundary points such as those near `INT_MAX` and `INT64_MAX`. Rows for which the model yields `none` are marked, and tests omit C++ calls for those rows.
-3. **Compare with C++.** `ut_proofOracle` checks the tables against functions from `SOperations.hpp`, verifies the emission schedule, and checks the effects of R1 at compiled plan outputs. Agreement between the rewrites and the C++ and Boost code is checked by review and by tests over a finite set of cases.
+3. **Compare with C++.** The `ut_proofOracle` test compares the results of functions in `SOperations.hpp` with the tables for a finite set of cases.
 4. **Check for drift.** `proof_drift` checks the oracle-input hashes and maps every theorem to a test or an explicit coverage status. Regenerate the oracle after changing proofs or tool versions. [Proof manifest](https://github.com/michalwidera/retractordb/blob/master/test/proof_manifest.tsv).
 
 The proofs cover the plan model and rewrites of selected functions. The implementation of the compiler passes and the execution loop, `VAR` state, ad hoc changes, plan replacement, retention, and the timing of clock and `DEVICE` operations fall outside this model. Agreement of descriptors, `NULL` maps, gaps, materialization, and other C++ execution paths requires separate unit and integration checks. [Integration Tests](../appendices/integration-tests.md) explains their role and distinguishes a coverage description from an execution result.

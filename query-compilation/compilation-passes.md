@@ -101,9 +101,7 @@ Determines the time interval (delta) of every stream based on the algebraic oper
 
 #### factorMatchedHashTimeMoves
 
-Recognizes matched shifts of interleave arguments. When `i·ΔA=k·ΔB`, it rewrites `(A>i)#(B>k)` as `(A#B)>(i+k)`, reducing two shift substrates to one interleave substrate. Unmatched cases and substrates shared with other consumers remain unchanged - see [Substrates](substrates.md).
-
-A shift moves silence into the logical origin rather than inserting prefix records. Equality of the physical shifts makes both sides of the rule carry the same emitted sequence and the same logical origin. **The tails are not equal**: the factored side reads content directly from the interleave, so it is ready no later - and usually earlier - than the side that reads components after their own shift. The rule is therefore a latency optimization, not a neutral rewrite; for the scope of theorem R1 and a counterexample see [Formal foundations and proofs](../mathematical-foundations/formal-foundations-and-proofs.md).
+Simplifies shifts in expressions that use interleave. See [Substrates](substrates.md) for the effect on the plan listing.
 
 The compiler skips this pass across any plan that declares a `VAR`. A shorter tail changes the emission slot, so a `?VAR` expression may read a different value committed at the end of the preceding slot. The slot in which a `DO SET` rule runs may also change. The guard applies even when the plan file contains no `DO SET`, since a rule can be attached ad hoc. `it_issue626_r1_var_guard` covers plans with and without `VAR`.
 
@@ -145,7 +143,7 @@ Rule B refuses reassociation for `RATIONAL` and other unproved promotions; const
 
 #### shareEquivalentSelectComputations
 
-Detects explicit `SELECT` queries with equivalent field programs and `FROM` trees containing `STREAM_ADD`. It orders only the two children of an individual `STREAM_ADD` node without changing the grouping of the complete tree. For each equivalence class it creates one `STREAM_SELECT_*` substrate and retains the public queries as lightweight projections with their own names, descriptors, rules, and storage. The pass runs before field-offset localization - see [Substrates](substrates.md).
+Moves shared `SELECT` computations into a `STREAM_SELECT_*` substrate. Named streams read its fields and retain their own descriptors. See [Substrates](substrates.md).
 
 #### localizeFieldOffsets
 
@@ -157,34 +155,15 @@ At this stage the compiler rejects user-written `A[0]`, `A.field`, `A[_]`, `A.*`
 
 #### computeLogicalOrigin
 
-Computes `query::logicalOrigin`, the index of the first record that **exists at all**. The difference from the tail is qualitative: the tail says "not yet", the origin says "this record has no definition". The origin originates from the `@(k,L)` window stamped by the interval end - its early records would reach before the start of the source - from a history aggregate, which adds `W-1`, and from the shift `>N`, whose record `n` carries record `n-N`. Every other operator merely propagates the origin, through the same index mapping it reads with.
+Sets `query::logicalOrigin` to the logical index of the first output record. For example, a window that needs earlier samples may skip the initial indices. The plan listing shows a positive value as `origin=`.
 
-For `@`, record windows, and `>N` the form is closed; for `+`, `#`, `-`, `Theta` and `~Theta` the pass **searches** for the smallest index reaching the component threshold, by bisection over a non-decreasing mapping. The plan listing shows `origin=`.
-
-Interleave uses the same exact position count here as in the `Hash` read map. For AGSE, time shifts, and record windows, a result above `INT_MAX` rejects the plan with the stream name, origin in slots, and limit.
+For AGSE, shifts, and record windows the compiler rejects a result above `INT_MAX`. The diagnostic gives the stream name, the origin in slots, and the limit.
 
 #### computeStartupLatency
 
-Computes `query::startupLatency`, the number of initial slots of the stream's own interval in which an existing result is not yet ready. Sources have tail 0; `>N` gives `max(0, W_src − N)`, because it reads a record older than the current one; interleave accounts for both input tails and the phase of the component actually selected; sum takes the maximum of both inputs' availability bounds. Difference and both de-interleaves use exact phase bounds - left de-interleave does not unconditionally add one slot. AGSE uses the bound from the newest field in its window, and reductions and record-history aggregates add no own tail. The plan listing shows `tail=` and the runtime emits no record during the tail. The number of silent slots is `origin + tail`.
+Computes `query::startupLatency`, the emission delay in slots of the stream. The plan listing shows a positive value as `tail=`. See [Tails, Logical Origins and Operator Observability](../mathematical-foundations/operator-tails-and-observability.md) for an example of how to read both annotations.
 
-This pass runs after `computeLogicalOrigin` and before capacity computation: the tail depends on which slots are records, and retained history depends on the consumer's first emission time.
-
-For an interleave, the compiler reduces \\(\Delta_a/\Delta_b=p/q\\) to coprime positive \\(p,q\\). `HashStartupLatency()` (`SOperations.hpp`) computes the exact tail in closed form:
-
-\\[
-W_{\\#}
-=\max\left(
-\left\lceil\frac{W_A L}{q}\right\rceil,\;
-\left\lceil\frac{(1+W_B)L+p-1}{p}\right\rceil-1
-\right),
-\qquad L=p+q
-\\]
-
-This is the maximum availability requirement over one full phase period. The number of operations after obtaining \\(p/q\\) is independent of \\(L\\). [Formal foundations and proofs](../mathematical-foundations/formal-foundations-and-proofs.md) gives the derivation.
-
-Both terms are computed in `__int128` and returned as `int64`, with saturation at `INT64_MAX`. A shared check in `computeStartupLatency()` rejects a tail above `INT_MAX` for any operator before storing `query::startupLatency`. The diagnostic gives the stream, computed tail, and limit.
-
-The `ut_soperations` regressions compare the formula with an independent scan of the availability condition in `__int128`. They cover coprime \\(p,q\le30\\), three interval scales, and tails from 0 to 5, as well as large phase periods. `xSOperations.hash_startup_latency_handles_the_int_range_edge` checks argument range edges and a result outside `int` range. `ut_proofOracle` checks the connection to Lean tables, and `ut_h10aGate` guards the operator formula in compositions.
+If the tail exceeds `INT_MAX`, the compiler rejects the plan before storing the value in `query::startupLatency`. The diagnostic gives the stream, the computed tail, and the limit.
 
 #### computeRequiredCapacities
 

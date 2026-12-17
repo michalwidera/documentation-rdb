@@ -86,25 +86,7 @@ m_n=c_{\left\lceil nr/\Delta_c\right\rceil},\qquad
 
 For \\(r=\Delta_c\\), we keep all records. For \\(r>\Delta_c\\), we select a subset. If C is the sum of A and B and \\(r=\Delta_a\\), the fields from A reproduce successive records of A. To recover A alone, include only those fields in the `SELECT` list.
 
-Causal execution augments the mathematical stream S = (s<sub>n</sub>, ∆) with a **logical origin** O<sub>S</sub> ∈ ℕ and a **startup tail** W<sub>S</sub> ∈ ℕ. The logical origin is the index of the first record that exists at all; the tail is the number of subsequent slots for which an existing record is not yet ready. Neither kind of slot is a record: the engine inserts neither zeros nor all-null placeholders.
-
-\\[
-\widehat{S} := \left((s_n,\Delta),O_S,W_S\right)
-\\]
-
-We define the shift as a read of an older index: output record \\(n\\) carries the contents of producer record \\(n-m\\). In the causal realization:
-
-\\[
-O_{\tau_m(S)}=O_S+m,
-\qquad
-W_{\tau_m(S)}=\max(0,W_S-m),
-\qquad m\in\mathbb{N}
-\\]
-
-A shift neither discards source elements nor creates a prefix. It moves delay into the logical origin, while reading an older record can absorb part of the producer's tail. The compiler reports both quantities as `origin=` and `tail=`. The runtime emits no records in any silent slot, of which there are `origin + tail`. Details: [Tails, logical origins and operator observability](operator-tails-and-observability.md).
-
-
-I denote the shift operation with the symbol >.
+A shift `S > m` by a nonnegative integer `m` preserves the interval and record order. Output record `n` carries source record `n-m`. For example, in `S > 2`, source record 0 appears at index 2. The engine leaves the earlier slots empty. See [Tails, Logical Origins and Operator Observability](operator-tails-and-observability.md) for the `origin=` and `tail=` annotations in the plan.
 
 The last operation within the defined algebra is the aggregation and serialization operation - abbreviated as Agse. Although it may look like two separate operations, I have defined a two-argument operator implementing the logic of a sliding data window. The first argument is the window's hop, the second is its width. The hop is a natural number specifying by how much the sliding data window must be shifted over the stream. We assume that the source data stream is split with respect to the data schema, which modifies its arrival rate. The window width is an integer, non-zero. Negative width values reverse the order in which the resulting elements are created, mirror-image fashion. Positive values preserve the sequential character of the sliding data windows created.
 

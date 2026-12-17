@@ -117,55 +117,9 @@ This semantic decision is deliberate: the user declared two separate output stre
 
 ## Sharing equivalent SELECT computations
 
-The `shareEquivalentSelectComputations()` pass detects explicit `SELECT` queries that execute the same field program over equivalent `FROM` trees containing `STREAM_ADD`. Instead of executing the expensive program separately for each query, the compiler creates one `STREAM_SELECT_*` substrate. The public streams remain in the plan as lightweight projections of that substrate.
+In the output of `xretractor -c`, several `SELECT` queries may read the same `STREAM_SELECT_*` substrate. To see which queries use the shared result, look for the substrate name in their `PUSH_STREAM` instructions.
 
-Example:
-
-```rql
-SELECT a[_] * b[_] STREAM c1 FROM a+b
-SELECT a[_] * b[_] STREAM c2 FROM b+a
-```
-
-After field references are resolved, both field programs read the same values from `a` and `b`, even though the stream `+` operator builds its input in a different order. The plan contains one shared computation, for example `STREAM_SELECT_c1`, and two public streams, `c1` and `c2`, that read its fields.
-
-### Equivalence conditions
-
-Two queries may share a computation only when:
-
-1. they have the same result interval;
-2. they have the same number and order of result fields;
-3. corresponding fields have the same type, size, and cardinality;
-4. after field references and `[_]` are expanded, the field programs read the same source fields and execute the same operations in the same order;
-5. the `FROM` trees are equivalent while preserving their grouping.
-
-The tree fingerprint canonically orders the two children of each individual `STREAM_ADD` node, so `a+b` may be equivalent to `b+a`. It does not flatten the tree or assume associativity. This matters for three sources with different intervals:
-
-```rql
-SELECT p[_] * q[_] + r[_] STREAM x1 FROM (p+q)+r
-SELECT p[_] * q[_] + r[_] STREAM x2 FROM (q+p)+r
-SELECT p[_] * q[_] + r[_] STREAM x3 FROM (r+q)+p
-```
-
-Queries `x1` and `x2` may share their computation because they swap only the children of the same inner node. Query `x3` has different grouping and a different intermediate substrate; its execution cadence may differ, so it remains independent.
-
-Input order is also observable through a full scan and through projection order. The following pairs must not be merged:
-
-```rql
-SELECT *          STREAM d1 FROM a+b
-SELECT *          STREAM d2 FROM b+a
-SELECT a[0], b[1] STREAM n1 FROM a+b
-SELECT b[1], a[0] STREAM n2 FROM b+a
-```
-
-### Preserving the public contract
-
-The optimization shares only the internal computation. Every explicit stream retains its own name, schema and descriptor, rules, retention, storage policy, and artifacts. Automatically generated field names may therefore still differ between `c1` and `c2`, even when their data is identical. This is not a full alias: no public stream disappears from the plan, IPC, or storage.
-
-After creating the common `STREAM_SELECT_*`, the compiler removes orphaned substrates to a fixed point. During ad hoc import, analysis is restricted to new identifiers so recompilation cannot rewrite streams that have already been instantiated in the live plan.
-
-The pass runs after `resolveFieldReferences()` and `expandIndexWildcards()`, but before `localizeFieldOffsets()`. This lets a field fingerprint compare the source identity and index instead of a local offset that depends on whether the input order is `a+b` or `b+a`.
-
-The `select_cse_commutative_add` test checks both plan shape and execution. It covers equivalent indexed projections and explicit field lists, NULL values and their metadata, separate public descriptors, `SELECT *`, changed field order, and positive and negative three-source cases. The test compares equivalent pairs byte for byte and confirms that the counterexamples produce different results - see [Integration Tests](../appendices/integration-tests.md).
+Each named stream keeps its own name, descriptor, rules, retention settings, and storage policy. You can still query it separately with `xqry`. When you add ad hoc queries, the compiler leaves existing streams unchanged.
 
 ## Elimination of duplicate substrates
 
@@ -181,57 +135,11 @@ A readable name grows with the complexity of the `FROM` clause and is also the s
 
 In the parent query's program, the operator token is replaced with a `PUSH_STREAM` token pointing at this substrate.
 
-### Matched interleave-shift factorization
+### Shifts in an interleave plan
 
-After extracting substrates and resolving their intervals, the compiler applies the algebraic rewrite:
+When interleaving shifted streams, you may see fewer substrates in the plan than operations in `FROM`. The [`factorMatchedHashTimeMoves` pass](compilation-passes.md#factormatchedhashtimemoves) can remove redundant substrates. The compiler retains named streams and substrates that other consumers need.
 
-\\[
-(A > i) \mathbin{\\#} (B > k) \longrightarrow (A \mathbin{\\#} B) > (i+k),
-\qquad i\Delta_{a}=k\Delta_{b}
-\\]
-
-The condition \\(i\Delta_{a}=k\Delta_{b}\\) means that both interleave arguments are shifted by the same physical time. Without this condition the transformation is not equivalent, so the compiler keeps the original plan.
-
-Let the reduced ratio \\(\Delta_a/\Delta_b\\) be \\(p/q\\). The interleave tail protects every phase of the period \\(p+q\\), because the compiler scans that period slot by slot and takes the maximum required latency - formula and justification in [Formal Foundations and Proofs](../mathematical-foundations/formal-foundations-and-proofs.md).
-
-A shift delays a causal realization: it moves the **logical origin** `O` by `N` and sets its own tail to \\(\max(0,W_S-N)\\) - it does not change the record sequence or insert a prefix. For \\(\Delta_c=\Delta_a\Delta_b/(\Delta_a+\Delta_b)\\), the matching condition gives exactly:
-
-\\[
-\frac{i\Delta_a}{\Delta_c}
-=\frac{k\Delta_b}{\Delta_c}
-=i+k
-\\]
-
-Shifting each input therefore corresponds to the same number `i+k` of output slots, and the logical origin of both sides is identical. **The tails are not identical.** The factored side reads content directly from the interleave, while the unfactored side reads it only after shifting its components, so it waits longer:
-
-\\[
-W_{\mathrm{RHS}}=\max\left(0,\;W_{\varphi(A,B)}-(i+k)\right)\le W_{\mathrm{LHS}}
-\\]
-
-The rule thus preserves the emitted sequence, the interval and `origin=`, and may **decrease** `tail=`. It is a latency optimization, not a neutral rewrite; for the full proof and a counterexample see [Formal foundations and proofs](../mathematical-foundations/formal-foundations-and-proofs.md).
-
-Before optimization the plan contains two substrates:
-
-```
-STREAM_TIMEMOVE_i_A = A > i
-STREAM_TIMEMOVE_k_B = B > k
-result = STREAM_TIMEMOVE_i_A # STREAM_TIMEMOVE_k_B
-```
-
-After optimization only one remains:
-
-```
-STREAM_HASH_A_B = A # B
-result = STREAM_HASH_A_B > (i + k)
-```
-
-The `factorMatchedHashTimeMoves()` pass does not remove explicit user streams or substrates used by other consumers. It runs before deduplication so that the exposed `A # B` substrate can subsequently be shared with another equivalent plan.
-
-Declaring any `VAR` disables R1 across the plan. The interleave keeps its unfactored tail, so `?VAR` reads and `DO SET` rules keep their original slots. See the [`factorMatchedHashTimeMoves` pass](compilation-passes.md#factormatchedhashtimemoves) for the guard and regression test.
-
-The `issue202_hash_shift_e2e` test executes both sides of the identity over independent copies of file-backed input streams. It compares the `matched` and `CC` artifacts byte for byte, compares their metadata after excluding the reserved header, checks the complete sequence against a reference derived from the `B,A,A` interleave period, and verifies equal tails (`origin=3` with a zero tail - \\(\tau_3\\) over an interleave of tail 2 absorbs it entirely). Both sides are factored to the same shape here, so the comparison is exhaustive. Neither side emits placeholder records. Separately, `computeRequiredCapacities()` assigns `N+1+2` history records to a declared source: `N+1` for the read range itself and two for the declaration's head lead, which logical-index addressing does not shorten.
-
-The `r1_identity_nulls` test checks the same identity for \\(\Delta_a/\Delta_b=3/2\\), which requires the phase maximum \\(H_{a,b}=2\\) even though the first phase requires only one slot. It compares the rewritten plan, a left-hand side blocked from rewriting, and an explicit right-hand side. The rewritten plan and the explicit right-hand side are equal in full. The **blocked** left-hand side has the same logical origin and the same content but a strictly larger tail - the comparison therefore covers the common prefix of the payload and of the `NULL` map, with a separate assertion requiring the factored side to be strictly longer. A nonempty periodic all-`NULL` record prevents missing data from masking an incorrect tail. Compiler unit tests also cover the \\(3/5\\), \\(7/11\\), and \\(160/147\\) ratios.
+Check the `PUSH_STREAM` instructions in the [plan listing](compilation-debugging.md) to identify the streams they read. Use the `origin=` and `tail=` annotations on the output to determine when the first record appears.
 
 ### The deduplication algorithm
 
@@ -280,11 +188,7 @@ Deduplication follows interval resolution and common time-shift factorization, b
 
 </div>
 
-Matched interleave-shift factorization and deduplication must happen after interval resolution because both operations compare intervals. Deduplication follows the algebraic rewrite so that it can merge interleave substrates exposed by that rewrite.
-
-SELECT computation sharing runs only after field references and `[_]` have been expanded because it compares completed field programs. It must still precede field-offset localization so equivalent sources do not look different merely because of their order in the local input buffer.
-
-Every rewriting pass (`factorMatchedHashTimeMoves`, `deduplicateSubstrats`, and `shareEquivalentSelectComputations`) is wrapped in `verifyUserFieldNamesPreserved()`. Field names of public streams are part of the `.desc` descriptor and must not change because of optimization. The tail is computed only for the final plan. The final topological sort is unconditional because earlier interval sorting can place a faster `#` consumer before its producers.
+After optimization, public field names must still match the `.desc` descriptors. The compiler computes tails for the final plan. The final topological sort places producers before their consumers.
 
 ### Effect on the dependency graph
 

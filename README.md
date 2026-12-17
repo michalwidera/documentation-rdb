@@ -125,9 +125,7 @@ In deployment terms, the relationship is complementary rather than competitive: 
 
 Multi-query optimization has long reused common parts of query plans. More recent streaming systems also share maintained indexes and state across concurrent dataflows [\[29\]](references.md#29), while semantic normalization makes it possible to merge queries whose syntax or plan structure differs [\[30\]](references.md#30). Automatic sharing is therefore not, by itself, a new contribution of RetractorDB.
 
-In RetractorDB, this problem concerns materialized intermediate streams. The compiler may share them only after plan normalization and a compatibility check grounded in regular-series semantics. This is close to existing shared-state mechanisms, although the compatibility criterion here follows from the stream-rate model.
-
-**What this strand does not touch:** the cited methods do not use rate alignment and a Beatty partition to normalize a plan before deciding whether to share. The detailed boundary of this comparison is beyond the scope of the system documentation.
+In RetractorDB, several queries can use one intermediate stream. [Substrates](query-compilation/substrates.md) shows how to identify a shared result in the plan and find the names of the streams that read it.
 
 ## Time-series systems (TSMS) and in-database DSP (8)
 

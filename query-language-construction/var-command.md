@@ -165,7 +165,7 @@ The `cycle` rule detects a rising edge: `COMP` is still 0 in the switch-on slot 
 
 `short_cycling` also reads pre-slot state: the seventh cycle becomes visible to its condition from the next slot. The `-60 TO 0` dump contains 60 preceding records and excludes the triggering record. The example models plan state; it sends no command to a physical compressor.
 
-Save each complete plan in a separate file and check it with `xretractor -c plan.rql`. Compilation does not require source files to exist; execution requires the named files and output directory. These examples are synthetic and do not come from the uc01-uc08 corpus used in the DEBS paper.
+Save each complete plan in a separate file and check it with `xretractor -c plan.rql`. Compilation does not require source files to exist; execution requires the named files and output directory. These examples are synthetic.
 
 ## Typing and NULL
 
