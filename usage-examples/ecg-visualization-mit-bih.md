@@ -133,15 +133,15 @@ QRS-complex detection is the foundation of automatic ECG analysis. The QRS compl
 | QRS morphology        | Distinguishing PVC from a normal rhythm, APC         |
 | QRS duration          | Bundle branch block (BBB)                       |
 
-The Pan-Tompkins algorithm (1985) is a classic, five-stage, pipelined digital-signal-processing algorithm implemented with FIR filters. RetractorDB implements it directly as an RQL query stream, without specialized DSP libraries.
+This RetractorDB example uses five signal processing stages inspired by the Pan-Tompkins algorithm (1985). RQL queries compute an envelope and a threshold score without specialized DSP libraries.
 
 ### Generating the signal filters (coef)
 
-The algorithm requires two sets of FIR coefficients, stored as text files (`bp_coef.txt`, `d_coef.txt`). They are generated once, with Python scripts, before running detection.
+The pipeline requires two sets of FIR coefficients, stored as text files (`bp_coef.txt`, `d_coef.txt`). They are generated once, with Python scripts, before running detection.
 
-#### The band-pass filter - `gen_bp_coef.py`
+#### The low-pass FIR filter - `gen_bp_coef.py`
 
-Step 1 starts from the formula for a 5–15 Hz band-pass FIR filter at 360 Hz. The design aims to suppress high-frequency interference while retaining the energy of the QRS complexes. The short window has a significant effect on the actual response.
+Step 1 applies a 25-tap **low-pass filter** to a signal sampled at 360 Hz. The generator uses 5 and 15 Hz as the band edges of an ideal band-pass filter. After truncation with a 25-sample Hamming window, the response peaks at 0 Hz.
 
 The design method is a **windowed sinc**:
 
@@ -160,8 +160,8 @@ Parameters:
 | Parameter                | Value                      |
 | ----------------------- | ----------------------------- |
 | Filter length N          | 25 coefficients            |
-| Lower cutoff fc₁  | 5 Hz (normalized 5/360)          |
-| Upper cutoff fc₂  | 15 Hz (normalized 15/360)        |
+| Lower band edge of the ideal filter fc₁  | 5 Hz (normalized 5/360)          |
+| Upper band edge of the ideal filter fc₂  | 15 Hz (normalized 15/360)        |
 | Integer scale | ×1000 (divided /1000 in RQL) |
 
 Running the script:
@@ -176,7 +176,7 @@ python3 gen_bp_coef.py
 
 The script reproduces `examples/ecg/rec205/bp_coef.txt` and `test/IntegrationTest/ecg_qrs/bp_coef.txt` byte for byte. Symmetry about `n = 12` gives the filter linear phase and a constant group delay of 12 samples.
 
-At 360 Hz, 25 samples span about 69.4 ms. A single 5 Hz cycle takes 72 samples. Truncating `h_lp2 − h_lp1` to 25 samples with a Hamming window retains mostly the positive main lobe. The weights sum to 0.4927 before rounding and 494 after scaling and rounding. **Step 1 alone acts as a low-pass filter.** Its peak gain occurs at DC (`494/1000 = 0.494`, −6.13 dB). The gains at 5, 10, 15, and 30 Hz are 0.478 (−6.42 dB), 0.428 (−7.37 dB), 0.350 (−9.13 dB, 3.0 dB below DC), and 0.073 (−22.7 dB). From 40 Hz up to Nyquist, the gain stays below 0.0046 (−46.8 dB), including 0.0033 (−49.5 dB) at 50 Hz and 0.0020 (−54.0 dB) at 60 Hz. Step 2 removes the DC component and attenuates slow baseline drift.
+At 360 Hz, 25 samples span about 69.4 ms. A single 5 Hz cycle takes 72 samples. Truncating `h_lp2 − h_lp1` to 25 samples with a Hamming window retains mostly the positive main lobe. The weights sum to 0.4927 before scaling and 494 after scaling by 1000 and rounding. Before the integer cast, **the DC gain is `494/1000 = 0.494`** (−6.13 dB). The gains at 5, 10, 15, and 30 Hz are 0.478 (−6.42 dB), 0.428 (−7.37 dB), 0.350 (−9.13 dB, 3.0 dB below DC), and 0.073 (−22.7 dB). From 40 Hz up to Nyquist, the gain stays below 0.0046 (−46.8 dB), including 0.0033 (−49.5 dB) at 50 Hz and 0.0020 (−54.0 dB) at 60 Hz. Step 2 removes the DC component and attenuates slow baseline drift.
 
 #### The differentiating filter - `gen_d_coef.py`
 
@@ -192,7 +192,7 @@ The file `d_coef.txt` lists the coefficients from the oldest sample to the newes
 h = [−1, −2, 0, 2, 1]
 ```
 
-At 360 Hz the differentiating filter has the following properties.
+The table gives the gains of the linear FIR convolutions at a sampling rate of 360 Hz, ignoring the `int` cast between stages. The peak and the passband of the cascade were evaluated from 0 to 180 Hz in 0.1 Hz steps.
 
 | Property           | Value                                           |
 | -------------------- | ------------------------------------------------- |
@@ -209,7 +209,7 @@ python3 gen_d_coef.py
 # Suma (wzmocnienie DC): 0  (powinno byc 0)
 ```
 
-The file matches `examples/ecg/rec205/d_coef.txt` and `test/IntegrationTest/ecg_qrs/d_coef.txt`. Together the first two stages form a band-pass filter with zero DC gain and a −3 dB band of 8.2–24.6 Hz. The RQL window `bp_out@(1,5)` puts the newest sample at index 0 and the oldest at 4. Multiplication by `df[_]` therefore reverses the sign of the derivative relative to the formula above. Squaring in step 3 cancels the reversal because `(−d)² = d²`.
+The file matches `examples/ecg/rec205/d_coef.txt` and `test/IntegrationTest/ecg_qrs/d_coef.txt`. **The two filters in series have a band-pass response.** The RQL window `bp_out@(1,5)` puts the newest sample at index 0 and the oldest at 4. Multiplication by `df[_]` therefore reverses the sign of the derivative relative to the formula above. Squaring in step 3 cancels the reversal because `(−d)² = d²`.
 
 ### Implementing the pipeline in RQL - `rec205-detect.rql`
 
@@ -227,7 +227,7 @@ DECLARE d_coef INTEGER[5]   STREAM df,  1 TEXTFILE 'd_coef.txt' LOOP
 SELECT ecg.MLII            STREAM mlii    FROM ecg VOLATILE
 SELECT ecg.V1              STREAM v1      FROM ecg VOLATILE
 
-# 1. 25-tap FIR convolution designed from a 5-15 Hz band-pass response
+# 1. 25-tap low-pass FIR filter
 SELECT mlii[_]*bpf[_]      STREAM bp_acc  FROM mlii@(1,25)+bpf VOLATILE
 SELECT int(bp_acc[0]/1000) STREAM bp_out  FROM SUMC(bp_acc) VOLATILE
 
