@@ -1,0 +1,12 @@
+LET prog = 100
+LET lag = 2
+VAR lim = 2
+DECLARE a INTEGER STREAM core0, 1 TEXTFILE 'core0.txt'
+SELECT core0[0], ?lim STREAM str1 \
+  FROM core0 > ?lag
+RULE raise ON str1 \
+  WHEN str1[0] > ?prog \
+  DO SET ?lim = 4
+RULE alarm ON str1 \
+  WHEN str1[0] > ?prog \
+  DO DUMP -1 TO 0

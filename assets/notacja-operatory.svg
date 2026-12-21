@@ -1,0 +1,145 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1536" height="824" viewBox="0 0 1536 824" role="img" aria-label="regen_notacja-operatory">
+<title>regen_notacja-operatory</title>
+<rect class="paper" x="0" y="0" width="1536" height="824" fill="#FFFFFF"/>
+<g font-family="'DejaVu Sans Mono', monospace">
+<g class="tracks" fill="none" stroke="#101114" stroke-width="10" stroke-linecap="butt" stroke-linejoin="round">
+<path class="track" d="M56 376 H296"/>
+<path class="track" d="M296 376 L432 240 H480"/>
+<path class="track" d="M296 376 V528 L312 544 H472 L480 552 V592"/>
+<path class="track" d="M296 376 V192 L312 176 H472 L480 168 V128"/>
+<path class="track" d="M296 376 H480"/>
+<path class="track" d="M296 376 L400 480 H480"/>
+<path class="track" d="M480 240 H528"/>
+<path class="track" d="M664 240 H864"/>
+<path class="track" d="M864 240 H1466"/>
+<path class="track" d="M56 688 H424 L480 632 V592"/>
+<path class="track" d="M480 592 H528"/>
+<path class="track" d="M592 592 H864"/>
+<path class="track" d="M864 592 H944"/>
+<path class="track" d="M944 592 L952 584 H1144"/>
+<path class="track" d="M944 592 L1072 720 H1144"/>
+<path class="track" d="M56 80 H472 L480 88 V128"/>
+<path class="track" d="M480 128 H528"/>
+<path class="track" d="M592 128 H864"/>
+<path class="track" d="M864 128 H944"/>
+<path class="track" d="M944 128 H1144"/>
+<path class="track" d="M1144 128 H1466"/>
+<path class="track" d="M1144 584 H1416"/>
+<path class="track" d="M1416 584 H1466"/>
+<path class="track" d="M1144 720 H1416"/>
+<path class="track" d="M1416 720 H1466"/>
+<path class="track" d="M480 376 H808 L816 368 H864"/>
+<path class="track" d="M864 368 H1466"/>
+<path class="track" d="M480 480 H864"/>
+<path class="track" d="M864 480 H1466"/>
+</g>
+<path class="origin" d="M528 236 H600 M528 244 H600" fill="none" stroke="#101114" stroke-width="2" stroke-dasharray="2 4"/>
+<path class="tail" d="M600 240 H664" fill="none" stroke="#101114" stroke-width="10" stroke-dasharray="4 4"/>
+<path class="tail" d="M528 592 H592" fill="none" stroke="#101114" stroke-width="10" stroke-dasharray="4 4"/>
+<path class="tail" d="M528 128 H592" fill="none" stroke="#101114" stroke-width="10" stroke-dasharray="4 4"/>
+<rect class="stamp" x="104" y="356" width="96" height="40" rx="20" fill="#FFFFFF" stroke="#101114" stroke-width="4"/>
+<path class="bundle" d="M207 358 L225 394" fill="none" stroke="#101114" stroke-width="5"/>
+<path class="bundle" d="M343 526 L361 562" fill="none" stroke="#101114" stroke-width="5"/>
+<rect class="stamp" x="672" y="220" width="96" height="40" rx="20" fill="#FFFFFF" stroke="#101114" stroke-width="4"/>
+<path class="bundle" d="M775 222 L793 258" fill="none" stroke="#101114" stroke-width="5"/>
+<rect class="stamp" x="104" y="668" width="96" height="40" rx="20" fill="#FFFFFF" stroke="#101114" stroke-width="4"/>
+<path class="bundle" d="M207 670 L225 706" fill="none" stroke="#101114" stroke-width="5"/>
+<rect class="stamp" x="600" y="572" width="96" height="40" rx="20" fill="#FFFFFF" stroke="#101114" stroke-width="4"/>
+<path class="bundle" d="M703 574 L721 610" fill="none" stroke="#101114" stroke-width="5"/>
+<rect class="stamp" x="104" y="60" width="96" height="40" rx="20" fill="#FFFFFF" stroke="#101114" stroke-width="4"/>
+<path class="bundle" d="M207 62 L225 98" fill="none" stroke="#101114" stroke-width="5"/>
+<rect class="stamp" x="600" y="108" width="96" height="40" rx="20" fill="#FFFFFF" stroke="#101114" stroke-width="4"/>
+<path class="bundle" d="M703 110 L721 146" fill="none" stroke="#101114" stroke-width="5"/>
+<rect class="stamp" x="992" y="108" width="96" height="40" rx="20" fill="#FFFFFF" stroke="#101114" stroke-width="4"/>
+<rect class="stamp" x="1192" y="564" width="96" height="40" rx="20" fill="#FFFFFF" stroke="#101114" stroke-width="4"/>
+<rect class="stamp" x="1264" y="700" width="96" height="40" rx="20" fill="#FFFFFF" stroke="#101114" stroke-width="4"/>
+<path class="bundle" d="M527 358 L545 394" fill="none" stroke="#101114" stroke-width="5"/>
+<path class="bundle" d="M527 462 L545 498" fill="none" stroke="#101114" stroke-width="5"/>
+<path class="stem" d="M480 266 V282" fill="none" stroke="#101114" stroke-width="3"/>
+<rect class="badge" x="420" y="282" width="120" height="32" rx="4" fill="#FFFFFF" stroke="#101114" stroke-width="3"/>
+<path class="stem" d="M944 154 V170" fill="none" stroke="#101114" stroke-width="3"/>
+<rect class="badge" x="896" y="170" width="96" height="32" rx="4" fill="#FFFFFF" stroke="#101114" stroke-width="3"/>
+<path class="stem" d="M1144 610 V626" fill="none" stroke="#101114" stroke-width="3"/>
+<rect class="badge" x="1096" y="626" width="96" height="32" rx="4" fill="#FFFFFF" stroke="#101114" stroke-width="3"/>
+<path class="stem" d="M1144 746 V762" fill="none" stroke="#101114" stroke-width="3"/>
+<rect class="badge" x="1096" y="762" width="96" height="32" rx="4" fill="#FFFFFF" stroke="#101114" stroke-width="3"/>
+<circle class="ephemeral" cx="56" cy="376" r="21" fill="#17A05C" stroke="#101114" stroke-width="10"/>
+<circle class="operator" cx="480" cy="240" r="21" fill="#FFFFFF" stroke="#6699FF" stroke-width="10"/>
+<circle class="boundary" cx="864" cy="240" r="21" fill="#FFFFFF" stroke="#101114" stroke-width="10"/>
+<circle class="ephemeral" cx="56" cy="688" r="21" fill="#17A05C" stroke="#101114" stroke-width="10"/>
+<circle class="operator" cx="480" cy="592" r="21" fill="#FFFFFF" stroke="#6699FF" stroke-width="10"/>
+<circle class="boundary" cx="864" cy="592" r="21" fill="#FFFFFF" stroke="#101114" stroke-width="10"/>
+<circle class="ephemeral" cx="56" cy="80" r="21" fill="#17A05C" stroke="#101114" stroke-width="10"/>
+<circle class="operator" cx="480" cy="128" r="21" fill="#FFFFFF" stroke="#6699FF" stroke-width="10"/>
+<circle class="boundary" cx="864" cy="128" r="21" fill="#FFFFFF" stroke="#101114" stroke-width="10"/>
+<circle class="operator" cx="944" cy="128" r="21" fill="#FFFFFF" stroke="#6699FF" stroke-width="10"/>
+<circle class="boundary" cx="1144" cy="128" r="21" fill="#FFFFFF" stroke="#101114" stroke-width="10"/>
+<circle class="operator" cx="1144" cy="584" r="21" fill="#FFFFFF" stroke="#6699FF" stroke-width="10"/>
+<circle class="boundary" cx="1416" cy="584" r="21" fill="#FFFFFF" stroke="#101114" stroke-width="10"/>
+<circle class="operator" cx="1144" cy="720" r="21" fill="#FFFFFF" stroke="#6699FF" stroke-width="10"/>
+<circle class="boundary" cx="1416" cy="720" r="21" fill="#FFFFFF" stroke="#101114" stroke-width="10"/>
+<circle class="operator" cx="480" cy="376" r="21" fill="#FFFFFF" stroke="#6699FF" stroke-width="10"/>
+<circle class="boundary" cx="864" cy="368" r="21" fill="#FFFFFF" stroke="#101114" stroke-width="10"/>
+<circle class="operator" cx="480" cy="480" r="21" fill="#FFFFFF" stroke="#6699FF" stroke-width="10"/>
+<circle class="boundary" cx="864" cy="480" r="21" fill="#FFFFFF" stroke="#101114" stroke-width="10"/>
+<circle class="dot" cx="296" cy="376" r="21" fill="#17A05C" stroke="#101114" stroke-width="10"/>
+<polygon class="sink" points="1466,226 1494,240 1466,254" fill="#D33A2C"/>
+<circle class="dot" cx="944" cy="592" r="21" fill="#17A05C" stroke="#101114" stroke-width="10"/>
+<polygon class="sink" points="1466,114 1494,128 1466,142" fill="#D33A2C"/>
+<polygon class="sink" points="1466,570 1494,584 1466,598" fill="#D33A2C"/>
+<polygon class="sink" points="1466,706 1494,720 1466,734" fill="#D33A2C"/>
+<polygon class="sink" points="1466,354 1494,368 1466,382" fill="#D33A2C"/>
+<polygon class="sink" points="1466,466 1494,480 1466,494" fill="#D33A2C"/>
+<text class="glyph" x="480" y="247" font-size="20" font-weight="600" text-anchor="middle" fill="#101114">@</text>
+<text class="glyph" x="480" y="599" font-size="20" font-weight="600" text-anchor="middle" fill="#101114">#</text>
+<text class="glyph" x="480" y="135" font-size="20" font-weight="600" text-anchor="middle" fill="#101114">+</text>
+<text class="glyph" x="944" y="135" font-size="20" font-weight="600" text-anchor="middle" fill="#101114">&#8722;</text>
+<text class="glyph" x="1144" y="591" font-size="20" font-weight="600" text-anchor="middle" fill="#101114">&amp;</text>
+<text class="glyph" x="1144" y="727" font-size="20" font-weight="600" text-anchor="middle" fill="#101114">%</text>
+<text class="glyph" x="480" y="381" font-size="14" font-weight="600" text-anchor="middle" fill="#101114">min</text>
+<text class="glyph" x="480" y="487" font-size="20" font-weight="600" text-anchor="middle" fill="#101114">&#931;</text>
+<text class="label" x="56" y="339" font-size="16" font-weight="600" text-anchor="middle" fill="#101114">B</text>
+<text class="badge" x="480" y="303" font-size="14" text-anchor="middle" fill="#101114">k = 1, L = 4</text>
+<text class="label" x="864" y="287" font-size="16" font-weight="600" text-anchor="middle" fill="#101114">G</text>
+<text class="label" x="56" y="651" font-size="16" font-weight="600" text-anchor="middle" fill="#101114">D</text>
+<text class="port" x="504" y="557" font-size="16" fill="#101114">a</text>
+<text class="port" x="504" y="637" font-size="16" fill="#101114">b</text>
+<text class="label" x="864" y="639" font-size="16" font-weight="600" text-anchor="middle" fill="#101114">H</text>
+<text class="label" x="56" y="43" font-size="16" font-weight="600" text-anchor="middle" fill="#101114">A</text>
+<text class="port" x="504" y="93" font-size="16" fill="#101114">a</text>
+<text class="port" x="504" y="173" font-size="16" fill="#101114">b</text>
+<text class="label" x="864" y="175" font-size="16" font-weight="600" text-anchor="middle" fill="#101114">S</text>
+<text class="badge" x="944" y="191" font-size="14" text-anchor="middle" fill="#101114">&#916; = 1/2</text>
+<text class="label" x="1144" y="175" font-size="16" font-weight="600" text-anchor="middle" fill="#101114">M</text>
+<text class="badge" x="1144" y="647" font-size="14" text-anchor="middle" fill="#101114">&#916;b = 1</text>
+<text class="label" x="1416" y="631" font-size="16" font-weight="600" text-anchor="middle" fill="#101114">L</text>
+<text class="badge" x="1144" y="783" font-size="14" text-anchor="middle" fill="#101114">&#916;a = 1</text>
+<text class="label" x="1416" y="767" font-size="16" font-weight="600" text-anchor="middle" fill="#101114">R</text>
+<text class="label" x="864" y="415" font-size="16" font-weight="600" text-anchor="middle" fill="#101114">N</text>
+<text class="label" x="864" y="527" font-size="16" font-weight="600" text-anchor="middle" fill="#101114">U</text>
+<text class="stamp" x="152" y="382" font-size="16" font-weight="600" text-anchor="middle" fill="#101114">&#916; = 1</text>
+<text class="bundle" x="228" y="367" font-size="16" font-weight="600" fill="#101114">4</text>
+<text class="bundle" x="364" y="535" font-size="16" font-weight="600" fill="#101114">4</text>
+<text class="origin" x="560" y="227" font-size="16" text-anchor="middle" fill="#101114">O = +3</text>
+<text class="tail" x="632" y="227" font-size="16" text-anchor="middle" fill="#101114">W = 3</text>
+<text class="stamp" x="720" y="246" font-size="16" font-weight="600" text-anchor="middle" fill="#101114">&#916; = 1/4</text>
+<text class="bundle" x="796" y="231" font-size="16" font-weight="600" fill="#101114">4</text>
+<text class="stamp" x="152" y="694" font-size="16" font-weight="600" text-anchor="middle" fill="#101114">&#916; = 1</text>
+<text class="bundle" x="228" y="679" font-size="16" font-weight="600" fill="#101114">4</text>
+<text class="tail" x="560" y="579" font-size="16" text-anchor="middle" fill="#101114">W = 1</text>
+<text class="stamp" x="648" y="598" font-size="16" font-weight="600" text-anchor="middle" fill="#101114">&#916; = 1/2</text>
+<text class="bundle" x="724" y="583" font-size="16" font-weight="600" fill="#101114">4</text>
+<text class="stamp" x="152" y="86" font-size="16" font-weight="600" text-anchor="middle" fill="#101114">&#916; = 1/2</text>
+<text class="bundle" x="228" y="71" font-size="16" font-weight="600" fill="#101114">1</text>
+<text class="tail" x="560" y="115" font-size="16" text-anchor="middle" fill="#101114">W = 1</text>
+<text class="stamp" x="648" y="134" font-size="16" font-weight="600" text-anchor="middle" fill="#101114">&#916; = 1/2</text>
+<text class="bundle" x="724" y="119" font-size="16" font-weight="600" fill="#101114">5</text>
+<text class="stamp" x="1040" y="134" font-size="16" font-weight="600" text-anchor="middle" fill="#101114">&#916; = 1/2</text>
+<text class="stamp" x="1240" y="590" font-size="16" font-weight="600" text-anchor="middle" fill="#101114">&#916; = 1</text>
+<text class="tail0" x="1224" y="707" font-size="16" text-anchor="middle" fill="#101114">W = 0</text>
+<text class="stamp" x="1312" y="726" font-size="16" font-weight="600" text-anchor="middle" fill="#101114">&#916; = 1</text>
+<text class="bundle" x="548" y="367" font-size="16" font-weight="600" fill="#101114">1</text>
+<text class="bundle" x="548" y="471" font-size="16" font-weight="600" fill="#101114">1</text>
+</g>
+</svg>

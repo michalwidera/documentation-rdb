@@ -19,6 +19,8 @@ Open `plan.svg` in a browser. The green circle marks the source `src`. The inter
 
 <figure><img src="../../assets/rql2svg-plan.svg" alt="The green source src feeds dst at an interval of 1/2. The field card shows a*2."><figcaption><p>Query plan for <code>demo/plan.rql</code> generated with <code>rql2svg --cards</code></p></figcaption></figure>
 
+The chapter [Graphical Notation for Query Plans](../../graphical-notation/README.md) explains every sign in the drawing.
+
 In the [example with three sources](../../query-compilation/compilation-debugging.md#query-plan-as-svg), compare the drawing with the text plan to see which streams feed the result.
 
 ## Files and options
@@ -36,7 +38,7 @@ This example writes `demo_plan.svg` and `index.html` in the current directory. T
 | `--outfile FILE` | Sets the output path for a single query. `--outfile -` sends only the SVG to standard output. |
 | `--index` | Also creates an `index.html` gallery with the query sources. Incompatible with `--outfile`. |
 | `--cards` | Adds field and rule cards. |
-| `--alphabet` | Shows a compact flow diagram without the state layer, logical origin and tail annotations, or port letters. Incompatible with `--cards`. |
+| `--alphabet` | Shows the [simplified view](../../graphical-notation/drawing-rules.md#simplified-view): no state layer, no logical origin and tail annotations, no port letters and no repeated stamps. Incompatible with `--cards`. |
 | `--invert` | Draws light elements on a black background. |
 | `--mono` | Removes accent colors. |
 | `--font "IBM Plex Mono"` | Sets the font family in the SVG. |

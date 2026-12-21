@@ -73,6 +73,7 @@ listing underscore
 listing substrate-hash
 listing substrate-hash-plus
 listing substrate-shift
+listing notacja-plan
 "$xretractor" -c -w 1:3 "$script_dir/sum-sequence.rql" >"$script_dir/out/sum-sequence.txt"
 
 picture plan-basic graf_plan_zapytania svg -f -t -s
@@ -87,5 +88,21 @@ dot -Tsvg "$script_dir/dedup_przed.dot" -o "$book_dir/assets/dedup_przed.svg"
 picture absorb-auto absorb_bez_mysum svg
 picture absorb-named absorb_z_mysum svg
 picture filter zaleznosc_strumieni_filtr_sygnalowy svg
+
+# Figures of the graphical notation chapter: rql2svg from the retractordb source tree, with the same
+# xretractor as above. An explicit font keeps the SVG bytes independent of the host fonts.
+rql2svg_bin=$workspace_dir/retractordb/tools/rql2svg/bin/rql2svg
+notation() {
+  local source=$1
+  local target=$2
+  shift 2
+  RQL2SVG_XRETRACTOR=$xretractor "$rql2svg_bin" "$script_dir/$source.rql" --font "DejaVu Sans Mono" \
+    --outfile "$book_dir/assets/$target.svg" "$@" >/dev/null
+}
+
+notation notacja-plan notacja-plan
+notation notacja-plan notacja-alfabet --alphabet
+notation notacja-operatory notacja-operatory
+notation notacja-stan notacja-stan --cards
 
 echo "Regenerated plan listings in regen/out and figures in assets/."

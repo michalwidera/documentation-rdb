@@ -94,7 +94,7 @@ rql2svg query.rql --cards --outfile plan.svg
 
 <figure><a href="../assets/rql2svg-debug.svg"><img src="../assets/rql2svg-debug.svg" alt="The + operator combines core0 and core1 into merged, which feeds result. A separate path shows core2."></a><figcaption><p>Query plan for <code>query.rql</code> generated with <code>rql2svg --cards</code></p></figcaption></figure>
 
-Click the drawing to open the full-size SVG. To the left of `merged`, the `+` sign represents the `STREAM_ADD` instruction and `W = 1` corresponds to `tail=1`. The `result` card shows that the query selects the same pair of fields twice. Stream `core2` follows a separate track because no `SELECT` uses it.
+Click the drawing to open the full-size SVG. To the left of `merged`, the `+` sign represents the `STREAM_ADD` instruction and `W = 1` corresponds to `tail=1`. The `result` card shows that the query selects the same pair of fields twice. Stream `core2` follows a separate track because no `SELECT` uses it. The chapter [Graphical Notation for Query Plans](../graphical-notation/README.md) explains every sign.
 
 ### Dependency graph in DOT format
 
