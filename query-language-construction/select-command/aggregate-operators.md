@@ -124,7 +124,7 @@ STREAM transformed \
 FROM src
 ```
 
-Only nesting a history aggregate inside another history aggregate is forbidden. `width` is a positive number of records. For an output record with logical index `n`, the aggregate evaluates `record_value` separately on source records `n-(width-1)` through `n`, then reduces exactly those values. The window is end-stamped and advances by one record. The output interval stays equal to the source interval, logical origin advances by `width-1`, and the startup tail is inherited from the source.
+Only nesting a history aggregate inside another history aggregate is forbidden. `width` is a positive number of records. For an output record with logical index `n`, the aggregate evaluates `record_value` separately on source records `n-(width-1)` through `n`, then reduces exactly those values. The window is end-stamped and advances by one record. The output interval stays equal to the source interval, and the first output record appears only once a complete window has been collected.
 
 ```rql
 DECLARE a INTEGER, b INTEGER STREAM src, 1 TEXTFILE 'data.txt'

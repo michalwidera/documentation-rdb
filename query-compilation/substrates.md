@@ -157,7 +157,7 @@ If all conditions hold, substrate `it` is considered a duplicate of substrate `i
 
 ### Position in the compilation pipeline
 
-Deduplication follows interval resolution and common time-shift factorization, before the second substrate-name check. The order in `compiler::compile()` is:
+Deduplication follows interval resolution and interleave-shift simplification, before the second substrate-name check. The order in `compiler::compile()` is:
 
 <div class="timeline compact">
 
@@ -169,7 +169,7 @@ Deduplication follows interval resolution and common time-shift factorization, b
 - `validateSubstratNameUniqueness` - initial check before sorting
 - `expandSchemaWildcards` - expansion of `*` and `[_]`
 - `resolveStreamIntervals` - time-interval computation
-- `factorMatchedHashTimeMoves` - matched interleave-shift factorization
+- `factorMatchedHashTimeMoves` - interleave-shift simplification
 - **`deduplicateSubstrats` - duplicate elimination ← this step**
 - `validateSubstratNameUniqueness` - substrate-name validation
 - `resolveFieldReferences` - field-reference resolution

@@ -19,7 +19,7 @@ The read maps for interleave, deinterleave, difference, and sum compute indices 
 
 ## Tails of phase operators
 
-Interleave `#`, de-interleaves `&` and `%`, and difference `-` may have intervals different from those of their inputs. Read `tail` in output slots. One slot represents 0.25 s at an interval of 1/4 s and 0.5 s at an interval of 1/2 s. [Model Implementation](model-implementation.md) gives three examples showing when de-interleaving returns the first record of each component.
+Interleave `#`, de-interleaves `&` and `%`, and difference `-` may have intervals different from those of their inputs. Read `tail` in output slots. One slot represents 0.25 s at an interval of 1/4 s and 0.5 s at an interval of 1/2 s.
 
 ## Windows and history
 

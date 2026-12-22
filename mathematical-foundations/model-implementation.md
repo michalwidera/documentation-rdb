@@ -158,20 +158,6 @@ Hash(A,B): ['a', 1, 2, 'b', 3, 4, 'c', 5, 6, 'd'] deltaHash: 1/3
 Mod(Hash): ['a', 'b', 'c', 'd', 'e', 'f'] deltaMod: 1
 ```
 
-**When is the first record available?**
-
-The scripts compute values and intervals. In the plan, record \\(n\\) becomes available at time \\((n+1+W)\Delta\\), where \\(\Delta\\) is the output interval and \\(W\\) is the [startup tail](operator-tails-and-observability.md#tails-of-phase-operators) in output slots. Assume both sources start at index 0 and have zero tails.
-
-In all three cases, `Div` recovers the interval of A and `Mod` that of B. The last two columns give the time of the first record from each component.
-
-| A and B intervals [s] | C interval [s] | Tails of C, `Div`, `Mod` | First `Div` record [s] | First `Mod` record [s] |
-|---|---|---|---|---|
-| 1/2, 1/2 | 1/4 | 1, 1, 0 | 1 | 1/2 |
-| 1/2, 1 | 1/3 | 2, 2, 0 | 3/2 | 1 |
-| 1, 1/2 | 1/3 | 1, 1, 1 | 2 | 1 |
-
-In the second row, `Mod` reads the letter `'a'` from position 0 in C after (0 + 1 + 2)·⅓ s = 1 s. The number `1` occupies position 1 in C and becomes available after (1 + 1 + 2)·⅓ s = 4/3 s. Since `Div` has an interval of ½ s, it can first emit this number at 3/2 s. It emits no record in either of the preceding slots.
-
 ### Sum operation
 
 The sum joins records at the rate of the faster stream. In this example each letter appears in two consecutive output records.

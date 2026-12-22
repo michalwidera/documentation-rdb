@@ -44,7 +44,7 @@ The order of passes and checks is defined by the `compiler::compile()` function:
 - `validateSubstratNameUniqueness` - initial name check before sorting
 - `expandSchemaWildcards` - expansion of `*` and `[_]`
 - `resolveStreamIntervals` - stream intervals, loop detection
-- `factorMatchedHashTimeMoves` - factoring a common shift out of an interleave
+- `factorMatchedHashTimeMoves` - simplifying shifts in an interleave
 - `deduplicateSubstrats` - elimination of repeated substrates
 - `validateSubstratNameUniqueness` - unambiguous substrate names
 - `resolveFieldReferences` - field references as flat indexes
@@ -65,7 +65,7 @@ The order of passes and checks is defined by the `compiler::compile()` function:
 
 </div>
 
-The stages `factorMatchedHashTimeMoves`, `deduplicateSubstrats`, `simplifyFieldExpressions`, and `shareEquivalentSelectComputations` are optimizations that the `RDB_OPT_*` switches can disable. Disabling them does not change result values; at most it can lengthen the startup tail (see `factorMatchedHashTimeMoves`). All other stages always run.
+The stages `factorMatchedHashTimeMoves`, `deduplicateSubstrats`, `simplifyFieldExpressions`, and `shareEquivalentSelectComputations` are optimizations that the `RDB_OPT_*` switches can disable. Disabling them does not change result values. When comparing plans, align records by logical index. All other stages always run.
 
 #### checkFunctionCalls
 
@@ -103,7 +103,7 @@ Determines the time interval (delta) of every stream based on the algebraic oper
 
 Simplifies shifts in expressions that use interleave. See [Substrates](substrates.md) for the effect on the plan listing.
 
-The compiler skips this pass across any plan that declares a `VAR`. A shorter tail changes the emission slot, so a `?VAR` expression may read a different value committed at the end of the preceding slot. The slot in which a `DO SET` rule runs may also change. The guard applies even when the plan file contains no `DO SET`, since a rule can be attached ad hoc. `it_issue626_r1_var_guard` covers plans with and without `VAR`.
+The compiler skips this pass across any plan that declares a `VAR`. The simplification may change the slot in which a stream emits a record, so a `?VAR` expression may read a different value committed at the end of the preceding slot. The slot in which a `DO SET` rule runs may also change. The guard applies even when the plan file contains no `DO SET`, since a rule can be attached ad hoc. `it_issue626_r1_var_guard` covers plans with and without `VAR`.
 
 #### deduplicateSubstrats
 
@@ -167,7 +167,7 @@ If the tail exceeds `INT_MAX`, the compiler rejects the plan before storing the 
 
 #### computeRequiredCapacities
 
-Computes required buffer capacities from the distance between the producer's head and the index read by a consumer. For a `>N` shift, the backward distance is `W_out-W_src+N`, so the base capacity is `W_out-W_src+N+1`. If the source is a declaration, two look-ahead records are added: the record armed when storage is opened and the zero prefetch. The result is clamped to at least one record. History capacity is an execution requirement, not a result prefix.
+Computes required buffer capacities from the distance between the producer's head and the index read by a consumer. For a `>N` shift, it accounts for `N` and the tails of both streams. If the source is a declaration, two look-ahead records are added: the record armed when storage is opened and the zero prefetch. The result is clamped to at least one record. History capacity is an execution requirement, not a result prefix.
 
 A record-history aggregate requires at least W consecutive records of its named source. Capacity also accounts for logical origin, tail, and interval differences like every other history read; it is not selected as a local `W` alone.
 
