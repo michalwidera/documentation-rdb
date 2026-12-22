@@ -306,7 +306,7 @@ _Fig. 16. Lifecycle of a metaData object_
 
 **Constructor** (`metaData(descriptor, path)`):
 - Initializes an empty `currentEntry_` based on the number of fields in the descriptor.
-- Calls `loadIndex()` - if the file exists, it loads all committed segments, determines `committedRecordCount_`, and moves the last non-gap segment back into `currentEntry_` (allowing the RLE run to continue after a restart).
+- Calls `loadIndex()` - if the file exists, it loads all committed segments without changing the file, determines `committedRecordCount_`, and marks the last non-gap segment as extendable (allowing the RLE run to continue after a restart).
 - If the file does not exist, it creates it and writes the header (8 reserved bytes, zeros).
 
 **The destructor** automatically calls `flushCurrentEntry()`, guaranteeing that the current buffer reaches disk even when the program exits normally.
@@ -379,7 +379,7 @@ The `storage` class calls `flushCurrentEntry()` after **a successful physical re
 
 `flushCurrentEntry()` writes the current index entry to the file, reducing the amount of metadata held only in process memory. This write does not include `fsync` after every record or a transactional commit of the data together with the index, so it does not by itself guarantee consistency after a process crash or power loss. The `ut_metaData_usage` test checks an append followed by an explicit flush; it does not simulate a process crash.
 
-Rewriting the index through `MetaIndexStore::rewrite()` returns Result with `Errc::IO` and `errno` if opening or writing the temporary file, or replacing `.meta`, fails. `onRecordModified()` propagates that error before changing the in-memory index state; this does not provide a transaction with an earlier data write. A rewrite failure during `loadIndex()` is an initialization error and detaches persistence. The separate `appendEntry`, `overwriteLast` and `saveHeader` paths still lack this error propagation; port #511 does not guarantee detection of every metadata-write failure. `ut_metaData` guards failed replacement.
+Rewriting the index through `MetaIndexStore::rewrite()` returns Result with `Errc::IO` and `errno` if opening or writing the temporary file, or replacing `.meta`, fails. `onRecordModified()` propagates that error before changing the in-memory index state; this does not provide a transaction with an earlier data write. `loadIndex()` only reads the file; a damaged entry is an initialization error, and the store refuses to open. The separate `appendEntry`, `overwriteLast` and `saveHeader` paths still lack this error propagation; port #511 does not guarantee detection of every metadata-write failure. `ut_metaData` guards failed replacement.
 
 A naive implementation would append a new entry to the file on every flush - causing file growth proportional to the number of records, even without any change in the null pattern.
 
@@ -433,8 +433,10 @@ After the process restarts, a new `metaData` object loads the file via `loadInde
 
 1. It skips the header - 8 reserved bytes; nothing in them is interpreted.
 2. It loads all committed entries from the file.
-3. If the last entry **is not a gap**, it moves it back into `currentEntry_` and removes it from the file (allowing the RLE run to continue after a restart without duplication).
-4. It computes `committedRecordCount_` as the sum of `recordCount` over all non-gap entries remaining in the file.
+3. If the last entry **is not a gap**, it leaves the entry in the file and marks it as extendable. The first appended record with the same null pattern moves that entry into `currentEntry_`, and the next flush overwrites it in place (the RLE run continues after a restart without duplication).
+4. It computes `committedRecordCount_` as the sum of `recordCount` over all non-gap entries in the file.
+
+Opening does not change an existing `.meta` file, and neither does closing the store without a write. An incomplete entry at the end of the file, left by an interrupted write, is skipped when reading and disappears from the file on the first write.
 
 ```mermaid
 sequenceDiagram
@@ -448,7 +450,7 @@ sequenceDiagram
 
     Proc2->>F: loadIndex()
     F-->>Proc2: reads all segments
-    Note over Proc2: last segment moved into currentEntry_
+    Note over Proc2: last segment stays in the file
     Note over Proc2: ready to continue the RLE run
     Proc2->>Proc2: totalRecords() = 700
 ```
