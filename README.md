@@ -22,6 +22,7 @@ For a first introduction, start with installation and the short example that tak
 >
 > * [retractordb.pdf](retractordb.pdf)
 > * [retractordb.epub](retractordb.epub)
+> * [retractordb-tests.pdf](tests/retractordb-tests.pdf) - test supplement for engine developers
 
 </div>
 
