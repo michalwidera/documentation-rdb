@@ -62,8 +62,6 @@ and then run the swirly program again, we'll see a more detailed picture showing
 
 In the diagram shown in Fig. 6, you can see which marbles were joined and which marbles they were formed from. Remember, though, that this is a manually corrected image, made for the purposes of this work - the generator built into the compiler does not implement this functionality.
 
-> **_NOTE:_** The functionality described here is covered by the tests: `Pattern1`, `issue167_triarg`, described in the appendix [Integration Tests](../../appendices/integration-tests.md).
-
 ## The same name more than once in FROM
 
 A stream may appear in a `FROM` expression more than once - directly and under another operator, e.g. `bar + MAX(bar)` or `src + src>1`, or twice under different operators, e.g. `src@(1,5) + src@(2,3)`. The input record then holds a separate block of fields for each occurrence, and a reference by name (`bar[0]`, `src[4]`) as well as the `SELECT *` expansion must point to one of them. The compiler picks the first occurrence in a fixed order: first the direct operands of the expression in the order they are written, only then the streams nested under operators (a reducer, a shift, a window), also in the order they are written. The index range check uses the same order, so the bound of `src[k]` is measured on the occurrence the reference will actually read.

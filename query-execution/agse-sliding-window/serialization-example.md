@@ -128,6 +128,3 @@ The historical recording below shows serialization and field reversal; it does n
 <figure><img src="../../assets/agse-example.svg" alt="A recorded tmux session demonstrates AGSE serialization and reversal of field order."><figcaption><p>Animation. Session recording of the AGSE serializer experiment</p></figcaption></figure>
 
 </div>
-
-> **_NOTE:_** The functionality described here is covered by the tests: `agse1`, `agse2`, `agse3`, `Pattern6`, described in the appendix [Integration Tests](../../appendices/integration-tests.md).
-

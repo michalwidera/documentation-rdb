@@ -103,8 +103,6 @@ SELECT * STREAM min10 FROM MIN(src@(1,10))
 SELECT * STREAM max10 FROM MAX(src@(1,10))
 ```
 
-> **_NOTE:_** Current-record reducers are covered by `simple_max`, `wide_from_names`, `agse_array`, and `array_derived`, described in the appendix [Integration Tests](../../appendices/integration-tests.md).
-
 ---
 
 ## Record-history aggregates in SELECT
@@ -225,8 +223,6 @@ Output field size: 8 (from `to_string`) + 3 (literal `_ok`) = 11 bytes.
 
 `to_string` is useful when exporting to systems that accept text data (Graphite, InfluxDB via `xqry`), or when creating event labels combined with `DO DUMP` output.
 
-> **_NOTE:_** The functionality described here is covered by the tests: `issue121_isnull`, `issue128_numeric_to_string`, `issue128_string_to_numeric`, described in the appendix [Integration Tests](../../appendices/integration-tests.md).
-
 ---
 
 ## Conversion example: to_integer
@@ -282,5 +278,3 @@ The same problem arises in any language whose integer division floors.
 ### Use cases
 
 `to_integer` fits wherever the consumer of the artifact expects a whole number and the fractional part is not needed. Where the value must stay exact, the right choice is `to_string`, which writes the fraction as the text `numerator/denominator`, or reading the pair directly (→ [The RATIONAL field layout](../../data-processing-system-architecture/data-storage-format/files.md#the-rational-field-layout)).
-
-> **_NOTE:_** The functionality described here is covered by the test `issue128_string_to_numeric`, described in the appendix [Integration Tests](../../appendices/integration-tests.md), and by the unit tests `ut_payload` and `ut_convertTypes`, which pin the `RATIONAL` field layout and the rounding rule.

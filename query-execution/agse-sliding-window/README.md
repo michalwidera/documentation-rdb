@@ -89,5 +89,3 @@ The subchapters below present concrete uses of the AgSe operator:
 The examples' `xqry --null` commands skip rows whose fields are all `NULL`, including IPC notifications before the first complete window. The filter also skips genuine results whose fields are all `NULL`; omit this option to observe them. The receive contract is described in [xqry options](../../appendices/command-line-options/xqry.md).
 
 We'll start by considering the serialization process using the Aggregation and Serialization operator - AgSe.
-
-> **_NOTE:_** The functionality described here is covered by the tests: `agse1`, `agse2`, `agse3`, `Pattern6`, described in the appendix [Integration Tests](../../appendices/integration-tests.md).

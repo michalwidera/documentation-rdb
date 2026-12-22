@@ -97,8 +97,6 @@ Working with this tool feels like working with a classic, old-school dbase datab
 
 The main goal of this tool was to support the creation of test scripts. RetractorDB is deterministic. The system has no race conditions - data that arrives on the input should always produce the same results on the output. Unless, of course, we mix in random data, as in the example shown here.
 
-> **_NOTE:_** The functionality described here is covered by the tests: `issue113_meta_xtrdb`, `issue113_meta`, `issue113_null_txtsrc`, `Pattern5`, described in the appendix [Integration Tests](../appendices/integration-tests.md).
-
 A very useful feature of this tool is the `list` and `rlist` functions - listing the initial elements of a file, or the final elements of a file, respecting the structure described in the metadata.
 
 ```

@@ -244,4 +244,4 @@ The description's original basis was checked against `master` revision `e0857dc8
 
 The probe tests use real child processes and check identity, interval, zombie state, epoch boundaries, and watch-list changes during a round. They do not force PID reuse or an unreadable process entry; those conditions were checked by code inspection.
 
-See [Integration tests](../appendices/integration-tests.md#requirements-in-code-and-test-traceability) for the coverage map and requirement identifiers. When reporting a failure, include the first error, its effect, and the smallest plan and data reproducing it; remove any material that may not be shared.
+The test supplement contains the [coverage map](https://documentation.retractordb.com/tests/rql-error-map.html) and explains [requirement identifiers](https://documentation.retractordb.com/tests/requirements-and-covers.html). When reporting a failure, include the first error, its effect, and the smallest plan and data reproducing it; remove any material that may not be shared.

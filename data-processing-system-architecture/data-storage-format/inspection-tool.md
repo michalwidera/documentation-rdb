@@ -2,8 +2,6 @@
 
 The command `xtrdb -s <path>` displays a complete picture of an artifact's storage state - without starting the `xretractor` process, without entering interactive mode. Just point it at the base path (without extension), and the tool finds the associated files on its own: `.desc`, binary data, `.meta`, `.shadow`, cyclic segments, and rotated files.
 
-> **_NOTE:_** The functionality described here is covered by the test: `issue153_storagemap_meta_cases`, described in the appendix [Integration Tests](../../appendices/integration-tests.md).
-
 ## Purpose and use cases
 
 | Situation | What `xtrdb -s` gives you |

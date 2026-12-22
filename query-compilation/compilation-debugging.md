@@ -120,8 +120,6 @@ Each edge points from a result to a stream it depends on, as in `result -> merge
 
 DOT output is produced only after **successful compilation**. `-d` does not show a partial graph of a refused plan. Invoke `dot` through `&&`, as above, so a compilation refusal does not lead to processing an empty or incomplete file.
 
-> **_NOTE:_** The `issue31_doc` test checks DOT graph generation. See [Integration Tests](../appendices/integration-tests.md).
-
 ## Verifying intervals
 
 If an output stream's delta is unexpected:

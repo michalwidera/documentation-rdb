@@ -2,8 +2,6 @@
 
 This command is one of the most recent extensions I have developed for the system. It extends the system's functionality with an alerting mechanism.
 
-> **_NOTE:_** The functionality described here is covered by the tests: `issue42_rule`, described in the appendix [Integration Tests](../appendices/integration-tests.md).
-
 The syntax of the RULE command is as follows:
 
 ```rql

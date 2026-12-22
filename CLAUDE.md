@@ -24,6 +24,7 @@ mdbook serve               # http://localhost:3000 with live reload
 
 # Build only
 mdbook build               # output → book/
+mdbook build tests         # test supplement → book/tests/ (run after the book: building the book clears book/)
 ```
 
 ## Authoring Rules
@@ -100,7 +101,9 @@ Further rules:
 |------|---------|
 | `book.toml` | mdBook config: title, language, MathJax, Mermaid, GitHub edit links |
 | `SUMMARY.md` | Table of contents (mdBook format) |
-| `.github/workflows/deploy.yml` | CI: installs mdBook + mdbook-mermaid, builds, deploys to GitHub Pages; also renders `book/retractordb.pdf` and `book/retractordb.epub` via Pandoc from the same preprocessed `SUMMARY.md`-ordered Markdown (skip both with a `[skippdf]` commit message tag, which restores the previous deployment's copies instead); copies `CNAME` into `book/` so the custom domain survives each deploy |
+| `tests/` | Test supplement for engine developers: a separate book with its own `book.toml` and `SUMMARY.md`, published under `/tests/`. Links between the two books are full `https://` addresses, because relative ones break in the PDF |
+| `scripts/build-pdf.sh` | Renders one book to PDF (and EPUB) via Pandoc from the `SUMMARY.md`-ordered Markdown; used by CI and locally |
+| `.github/workflows/deploy.yml` | CI: installs mdBook + mdbook-mermaid, builds, deploys to GitHub Pages; also renders `book/retractordb.pdf`, `book/retractordb.epub` and `book/tests/retractordb-tests.pdf` with `scripts/build-pdf.sh` (skip all three with a `[skippdf]` commit message tag, which restores the previous deployment's copies instead and stops the deployment if any of them is missing); copies `CNAME` into `book/` so the custom domain survives each deploy |
 | `CNAME` | GitHub Pages custom domain (`documentation.retractordb.com`); must be copied into `book/` on every build - mdBook doesn't do this itself |
 | `.gitignore` | Excludes `book/` and `mermaid.min.js`. Track `mermaid-init.js` for theme changes in mdBook 0.5. |
 | `migrate_to_mdbook.py` | One-time migration script (GitBook → mdBook); idempotent, safe to re-run |

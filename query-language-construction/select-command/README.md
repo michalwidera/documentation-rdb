@@ -66,8 +66,6 @@ SELECT *           STREAM energy[8] FROM SUMC(square[$]@(25,100))
 
 This creates eight pairs of `square$N` and `energy$N` streams, one per channel. The `$` symbol selects a family-instance ordinal while the template is expanded. Do not confuse it with `[_]`, which replicates a field expression within one query according to the flattened input schema.
 
-> **_NOTE:_** Generator syntax, including `[$]`, is checked by the `stream_generator` integration test and by `ut_compiler` cases in `test/UnitTest/test_compiler.cpp`. Record-window aggregates are checked by `window_aggregate`. Integration tests are described in [Integration Tests](../../appendices/integration-tests.md).
-
 The VOLATILE clause creates an ephemeral form of the query. Its data remains in an in-memory buffer whose capacity the compiler sets to meet the plan's needs; only the descriptor describing the data structure appears on disk.
 
 The STORAGE clause allows choosing how the artifacts created are managed and stored. The full table of types, with a description of each, is in the chapter [Storage Types](storage-types.md).
@@ -122,9 +120,5 @@ For integer and rational types, a non-negative integral power has exactly the se
 > **ℹ️ Info** A negative literal is one grammar atom: `-2^2` means `(-2)^2`. For a field, `-v^2` means `-(v^2)`. Use parentheses whenever the intended grouping might be unclear.
 
 > **⚠️ Warning** After an interleave `A#B`, do not refer to its components as `A[0]`, `A.field`, `A[_]`, or `A.*`. An interleave has one shared schema; use the output stream name or recover a component with `&`/`%`. See [Aliasing](../../query-compilation/aliasing.md) for details.
-
-> **_NOTE:_** The shift operator `A > N` is covered by the test: `issue56_timeshift`, described in the appendix [Integration Tests](../../appendices/integration-tests.md).
-
-> **_NOTE:_** Null-value propagation through SELECT expressions is covered by the test: `issue121_null_propagation`, described in the appendix [Integration Tests](../../appendices/integration-tests.md).
 
 `DEFAULT VOLATILE` sets default volatility for the plan. `PERSISTENT` overrides it for one result. See [VOLATILE and PERSISTENT](volatile-clause.md).

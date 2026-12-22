@@ -259,8 +259,6 @@ Consecutive records with the same null pattern are merged into a single entry by
 
 A transmission gap (e.g. a system shutdown, a lost signal) is recorded as an entry with `isGap=true` and all null bits set to `true`. The `count` parameter stores the length of the gap in units of the stream's interval. The binary data file itself contains no additional records for the gap - that information lives solely in the `.meta` file.
 
-> **_NOTE:_** The functionality described here is covered by the tests: `issue113_meta_internal`, `issue113_meta_autocreate`, described in the appendix [Integration Tests](../../appendices/integration-tests.md).
-
 ---
 
 ### The metaData class

@@ -162,8 +162,6 @@ The first invalid token in a source produces one `WARN` log entry naming the fil
 DECLARE field_1 INTEGER STREAM cyclic_stream, 0.1 TEXTFILE 'file.txt'
 ```
 
-> **_NOTE:_** The functionality described here is covered by the test: `Pattern7`, described in the appendix [Integration Tests](../appendices/integration-tests.md).
-
 A file declared as `BINFILE` is read as a sequence of raw records. The same rules for rewinding apply as for `TEXTFILE`.
 
 The `DISPOSABLE`, `ONESHOT`, `LOOP`, and `HOLD` directives govern how file sources are read and when they are removed. See [Read Options](declare-command-read-options.md) for their descriptions and a comparison table.

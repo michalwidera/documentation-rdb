@@ -2,7 +2,9 @@ const rightButtons = document.querySelector(".right-buttons");
 
 if (rightButtons) {
   const pdfLink = document.createElement("a");
-  pdfLink.href = "https://documentation.retractordb.com/retractordb.pdf";
+  const rootPath = typeof path_to_root === "string" ? path_to_root : "";
+  const pdfName = location.pathname.includes("/tests/") ? "retractordb-tests.pdf" : "retractordb.pdf";
+  pdfLink.href = `${rootPath}${pdfName}`;
   pdfLink.title = "Download PDF document";
   pdfLink.setAttribute("aria-label", "Download PDF document");
 

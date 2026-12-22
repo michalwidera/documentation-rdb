@@ -61,7 +61,3 @@ A query attached this way will modify the dependency tree as shown in Fig. 36.
 The substrate is marked with a different color and an "Auto" label next to the time interval.
 
 The dependency graph must be a directed acyclic graph (DAG). Attempting to define a stream that refers to its own results creates a cycle and results in a compilation error. The detection mechanism is described in the chapter [Loop Detection in Compilation](loop-detection.md).
-
-> **ℹ️ Info**
->
-> The `subquery` scenario checks compilation and DOT output for nested interleaves and shifts. See [Integration Tests](../appendices/integration-tests.md).

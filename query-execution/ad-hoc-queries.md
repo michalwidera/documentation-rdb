@@ -206,5 +206,3 @@ fields:
 ```
 
 As you can see, the additional query str2 was correctly merged into the existing query execution plan. You can also see that `str2` has fewer records than `str1` (11 versus 13), even though its interval is shorter (2/3 s versus 1 s). This is because it started only after being attached to the running plan.
-
-> **_NOTE:_** The functionality described here is covered by the test: `issue6_adhoc`, described in the appendix [Integration Tests](../appendices/integration-tests.md).

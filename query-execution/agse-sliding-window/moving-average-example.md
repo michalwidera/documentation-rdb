@@ -85,5 +85,3 @@ sensor@(5,5)   -- tumbling: a result every 5 seconds, no overlap
 sensor@(1,5)   -- sliding:  a result every second, full overlap
 sensor@(3,5)   -- partial overlap: a result every 3 seconds
 ```
-
-> **_NOTE:_** The functionality described here is covered by the tests: `agse1`, `agse2`, `agse3`, `Pattern6`, described in the appendix [Integration Tests](../../appendices/integration-tests.md).

@@ -2,8 +2,6 @@
 
 By alerting we mean the process of processing current data and having the system react in real time when it recognizes a phenomenon that has occurred. For alerting to work, the system needs mechanisms supporting this process. In RetractorDB I developed an alerting model based on declaring rules tied to the observation of data streams. These rules contain mathematical operations allowing analysis of logical conditions and the triggering of external processes, or performing a data dump within a chosen time window.
 
-> **_NOTE:_** The functionality described here is covered by the tests: `issue42_rule`, described in the appendix [Integration Tests](../../appendices/integration-tests.md).
-
 The [`RULE` syntax](../rule-command.md#rule-command-syntax) introduces this feature. Here I would like to explain how it works.
 
 To build an example demonstrating how alerting works, let's create the following query file - query.rql:

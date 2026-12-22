@@ -46,8 +46,6 @@ A file stream without `RETENTION`, with `segments = 0`, or in a store without re
 
 A start without the `ROTATION` directive begins `SELECT` outputs and substrates from scratch: it deletes their whole file families - data with its `.shadow` file, `.desc`, `.meta`, and retention segments. It does not delete `DECLARE` source files. With `ROTATION`, retained disk-store files must match the plan: if a kept `.desc` has another storage type or retention, the start (and `xqry --reset`) is refused, naming the stream and both configurations. For `MEMORY`, old descriptor and metadata files are removed even under `ROTATION`, so the new ring cannot inherit the previous plan's configuration. Changing the capacity over kept segments would shift record addressing, so the operator chooses: restore the previous configuration in the plan, or remove the stream's files.
 
-> **_NOTE:_** The `MEMORY` type (SUBSTRAT 'memory') is covered by the tests: `issue61_tmpmem` (serial and parallel), described in the appendix [Integration Tests](../../appendices/integration-tests.md).
-
 ## Links in storage paths
 
 Storage writes refuse to follow a symbolic link at the final data, shadow, metadata, or descriptor filename. An explicit caller-supplied `REF` can authorize a main data-file link; the exception covers neither retention-segment names nor auxiliary files. Links in parent directories remain permitted. See [Files](../../data-processing-system-architecture/data-storage-format/files.md#file-opens-and-symbolic-links) for refusal behavior, the `REF` exception, and the protection boundary.

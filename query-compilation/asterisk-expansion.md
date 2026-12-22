@@ -25,7 +25,3 @@ $ xretractor -c query.rql
 For `core0 + core1`, the compiler expands `*` into four fields in operand order. It copies the fields of `core0` (`BYTE` and `INTEGER`) followed by those of `core1` (`INTEGER` and `FLOAT`). Each field name combines the source name with its zero-based position in the output schema. The fields are `core0_0`, `core0_1`, `core1_2`, and `core1_3`. In the `result` query, `merged[2]` reads the first field of `core1`, of type `INTEGER`.
 
 Reverse the operands to `core1 + core0` and keep the rest of the query unchanged. Now `merged[2]` reads the first field of `core0`, of type `BYTE`. The field at that position in the combined schema determines the type.
-
-> **ℹ️ Info**
->
-> The `Pattern3` scenario checks `SELECT *` expansion for a single source with an output file and retention. See [Integration Tests](../appendices/integration-tests.md).

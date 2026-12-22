@@ -4,8 +4,6 @@ Data and control in RetractorDB give rise to several potential ways of using the
 
 The thickest lines represent the flow that is always present when regular time series are processed. After receiving an `.rql` file, xretractor compiles it, builds the query-plan tree, begins processing incoming data, and creates binary files containing artifacts. Without a file it can start idle and wait for a complete plan delivered by `xqry --reset`.
 
-> **_NOTE:_** The functionality described here is covered by the test: `consistency`, described in the appendix [Integration Tests](../appendices/integration-tests.md).
-
 To control the xretractor process once it has started, we use the xqry process. Through it, we can stop the xretractor process, retrieve statistics, or request access to current data.
 
 The remaining arrows represent data flows that depend on the specific process being carried out with RetractorDB. Dashed arrows are typically intended for diagnostic purposes.

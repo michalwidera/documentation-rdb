@@ -126,5 +126,3 @@ $ xretractor -c windows.rql -f -p -d > out.dot && dot -Tsvg out.dot -o out.svg
 ```
 
 The query plan shows four independent branches originating from a shared `src` node. Each branch implements a different window type with no dependencies between them.
-
-> **_NOTE:_** The functionality described here is covered by the tests: `agse1`, `agse2`, `agse3`, `Pattern6`, described in the appendix [Integration Tests](../../appendices/integration-tests.md).

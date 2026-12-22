@@ -4,8 +4,6 @@ The `LET` command gives a name to a numeric constant. The plan can then refer to
 
 A constant is not a variable: its value is fixed when the plan is loaded and does not change during execution. Numbers written directly into a query (literals) remain fully valid, and both forms may appear in one plan.
 
-> **_NOTE:_** The functionality described here is covered by the tests: `let_constants`, `let_typed` and `adhoc_parse_error`, described in the appendix [Integration Tests](../appendices/integration-tests.md), and by the compiler unit tests (`ut_compiler`).
-
 ## Syntax
 
 ```rql

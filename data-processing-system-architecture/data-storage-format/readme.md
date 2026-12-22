@@ -6,8 +6,6 @@ Substrates and Artifacts are formally no different in the system. The only diffe
 
 ### Storage accessor types
 
-> **_NOTE:_** The functionality described here is covered by the test: `txtsrc`, described in the appendix [Integration Tests](../../appendices/integration-tests.md).
-
 The `TYPE` field in the descriptor (or the `STORAGE` directive in RQL) selects the `FileInterface` implementation:
 
 | Type (`TYPE_PROFILE`) | Implementation class                    | Purpose                                                      |

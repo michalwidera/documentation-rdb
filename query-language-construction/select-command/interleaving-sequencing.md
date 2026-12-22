@@ -24,5 +24,3 @@ If we look at the generated text schema, we'll see that the time values have cha
 ```
 
 I encourage further experimentation with this way of presenting the defined operations on time series.
-
-> **_NOTE:_** The functionality described here is covered by the tests: `operations`, `Pattern1`, described in the appendix [Integration Tests](../../appendices/integration-tests.md).

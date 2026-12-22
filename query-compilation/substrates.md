@@ -48,8 +48,6 @@ The `SUBSTRAT` directive selects a storage profile for intermediate results. It 
 
 Adding a query with the same operations but a different name can trigger substrate deduplication. If the program, delta, and schema are equivalent, the compiler redirects the `PUSH_STREAM` references to the existing stream and removes the duplicate.
 
-> **_NOTE:_** The functionality described here is covered by the tests: `issue96_no_substrat_reduction`, `issue96_substrat_reference`, described in the appendix [Integration Tests](../appendices/integration-tests.md).
-
 ## Substrate reduction
 
 The compiler carries out an optimization called **substrate reduction** (the `deduplicateSubstrats` function). It works as follows: if the user has defined a query structurally identical to a generated substrate, the substrate is removed from the plan and its references are replaced with the user query's name.
@@ -263,8 +261,6 @@ merged(1/1)
 The fields that come from `mysum` start at offset 1 (`merged[1]`, `merged[2]`), which matches `mysum`'s actual position in `merged`'s buffer - after field `s3_0` from stream `s3` at position 0. The fields keep the name of the absorbed substrate: the field names of user streams go into the `.desc` descriptor, so they are fixed before the optimizations, and the `verifyUserFieldNamesPreserved()` check makes sure deduplication does not change them.
 
 ### Cascaded absorption
-
-> **_NOTE:_** The functionality described here is covered by the tests: `issue167_dedup_cascaded`, `issue167_dedup_field_names`, `issue167_dedup_nonzero_offset`, `issue167_dedup_positive`, `issue167_triarg`, described in the appendix [Integration Tests](../appendices/integration-tests.md).
 
 `deduplicateSubstrats()` runs iteratively (`while(changed)`), which allows for multi-step absorption. In the example:
 

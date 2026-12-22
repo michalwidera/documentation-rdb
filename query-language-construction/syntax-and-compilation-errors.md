@@ -2,7 +2,7 @@
 
 An invalid query may be rejected during syntax recognition, numeric validation, or plan construction. This chapter explains the diagnostics reported by the parser and compiler and shows how to correct the query. It also covers constructs that conform to the grammar but cannot be executed by the engine, such as a history window without a data source.
 
-The unit/integration test map and the way requirement identifiers are linked are described in the [Integration Tests appendix](../appendices/integration-tests.md#requirements-in-code-and-test-traceability).
+The test supplement contains the [unit and integration test map](https://documentation.retractordb.com/tests/rql-error-map.html) and explains [how requirement identifiers are linked](https://documentation.retractordb.com/tests/requirements-and-covers.html).
 
 Go to the group that matches the diagnostic:
 
@@ -98,7 +98,7 @@ A comparison in `RULE WHEN` has two operands. Expressing a range requires `AND`;
 
 The final correction tests for zero in an output field. If you need to negate a compound condition, write it in a rule, following the [logical condition rules](rule-command-logical-condition.md).
 
-**Tests and requirements:** [Syntax, Comments, and Error Positions](../appendices/integration-tests.md#rql-tests-syntax).
+**Tests and requirements:** [Syntax, Comments, and Error Positions](https://documentation.retractordb.com/tests/rql-error-map.html#rql-tests-syntax).
 
 ## Numbers, Intervals, and Dimensions
 
@@ -178,7 +178,7 @@ SELECT * STREAM shifted FROM slow>1
 SELECT * STREAM result FROM fast+shifted
 ```
 
-**Tests and requirements:** [Numbers, Intervals, and Limits](../appendices/integration-tests.md#rql-tests-numbers).
+**Tests and requirements:** [Numbers, Intervals, and Limits](https://documentation.retractordb.com/tests/rql-error-map.html#rql-tests-numbers).
 
 ## Stream Names, Fields, and Dependencies
 
@@ -237,7 +237,7 @@ SELECT * STREAM second FROM src
 
 In the corrected pair, producer `second` still appears after its consumer, but the dependency ends at source `src`. See [Loop Detection in Compilation](../query-compilation/loop-detection.md).
 
-**Tests and requirements:** [References, Indices, Interleaving, and Cycles](../appendices/integration-tests.md#rql-tests-references).
+**Tests and requirements:** [References, Indices, Interleaving, and Cycles](https://documentation.retractordb.com/tests/rql-error-map.html#rql-tests-references).
 
 ## Stream Operators and Functions
 
@@ -338,7 +338,7 @@ SELECT Sqrt(to_double(reduced[0])) STREAM result FROM reduced
 
 Here, the diagnostic fragment is `'Sqrt' over a RATIONAL value is not implemented`. The conversion deliberately moves from an exact value to an approximate one. For the function list and type rules, see [Field Expressions and Scalar Functions](select-command/field-expressions-and-scalar-functions.md).
 
-**Tests and requirements:** [Functions and Operand Types](../appendices/integration-tests.md#rql-tests-functions).
+**Tests and requirements:** [Functions and Operand Types](https://documentation.retractordb.com/tests/rql-error-map.html#rql-tests-functions).
 
 ## History Windows in the SELECT List
 
@@ -412,7 +412,7 @@ RULE alarm ON mean WHEN mean[0] > 10 DO DUMP -1 TO 1
 
 The same approach applies to a value assigned by `DO SET`. In addition, a `VAR` variable cannot occur inside a window argument: it changes at runtime, and the history stores source records, not past values of the variable. See [Aggregate Operators](select-command/aggregate-operators.md) for the complete rules.
 
-**Tests and requirements:** [History Windows](../appendices/integration-tests.md#rql-tests-windows).
+**Tests and requirements:** [History Windows](https://documentation.retractordb.com/tests/rql-error-map.html#rql-tests-windows).
 
 ## LET, VAR, and DO SET
 
@@ -540,7 +540,7 @@ RULE update ON out WHEN out[0] > 0 DO SET ?LEVEL = to_double(out[0])+0.5
 
 The correction preserves the fractional part by changing the variable type to `DOUBLE`. If the application needs an integer, you can instead explicitly apply `to_integer` to the entire expression, accounting for truncation of the fractional part. See [LET](let-command.md) and [VAR and DO SET](var-command.md).
 
-**Tests and requirements:** [LET Constants and Type Annotations](../appendices/integration-tests.md#rql-tests-constants); [VAR Variables and DO SET Assignments](../appendices/integration-tests.md#rql-tests-variables).
+**Tests and requirements:** [LET Constants and Type Annotations](https://documentation.retractordb.com/tests/rql-error-map.html#rql-tests-constants); [VAR Variables and DO SET Assignments](https://documentation.retractordb.com/tests/rql-error-map.html#rql-tests-variables).
 
 ## Stream-Family Generators
 
@@ -592,7 +592,7 @@ SELECT * STREAM chosen FROM cell[0]
 RULE increase ON chosen WHEN chosen[0] > 0 DO SET ?COUNT = ?COUNT+1
 ```
 
-**Tests and requirements:** [Stream Families](../appendices/integration-tests.md#rql-tests-generators).
+**Tests and requirements:** [Stream Families](https://documentation.retractordb.com/tests/rql-error-map.html#rql-tests-generators).
 
 ## RULE Statements
 
@@ -652,7 +652,7 @@ RULE b_c ON a WHEN a[0] > 0 DO DUMP -1 TO 1
 RULE alarm ON a_b WHEN a_b[0] > 0 DO DUMP -1 TO 1
 ```
 
-**Tests and requirements:** [RULE Targets, DUMP Ranges, and Dump Names](../appendices/integration-tests.md#rql-tests-rules).
+**Tests and requirements:** [RULE Targets, DUMP Ranges, and Dump Names](https://documentation.retractordb.com/tests/rql-error-map.html#rql-tests-rules).
 
 ## Sources, Storage, and Directives
 
@@ -759,7 +759,7 @@ DECLARE text STRING[65536] STREAM wide, 1 BINFILE 'szerokie.bin'
 SELECT * STREAM result FROM wide>10 VOLATILE
 ```
 
-**Tests and requirements:** [Sources, Directives, and Retention](../appendices/integration-tests.md#rql-tests-storage).
+**Tests and requirements:** [Sources, Directives, and Retention](https://documentation.retractordb.com/tests/rql-error-map.html#rql-tests-storage).
 
 ## Ad Hoc and Plan Reload Refusals
 

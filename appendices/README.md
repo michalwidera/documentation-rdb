@@ -30,13 +30,9 @@ The appendices contain documents not directly related to the system's constructi
 
   Options and examples for `xretractor`, `xqry`, `xtrdb`, and [`rql2svg`](command-line-options/rql2svg.md), the tool for drawing query plans.
 
-- **[Integration Tests](integration-tests.md)**
+- **[Tests and Verification](integration-tests.md)**
 
-  The guide covers the 157 scenario directories with a `CMakeLists.txt` in **`test/IntegrationTest`** at revision `3802afbb`. It describes each scenario and maps `covers:` requirements to the RQL error catalog. Separate suites include GTest unit tests (`test/UnitTest`, which may also create files, child processes, and IPC objects), `rql2svg` tests (`test/Rql2svgTest`), script and optional monitoring API tests (`test/ScriptTest`, label `api` for the latter), Python binding tests (`api/python/tests/`, registered in `test/CMakeLists.txt` under `python`), repository checks in `test/CMakeLists.txt`, and research gates (`test/research_gate`, outside `ninja test`).
-
-  Engine integration tests run the installed `xretractor`, `xqry`, and `xtrdb` binaries. With `RDB_RQL2SVG=ON`, `it_packaging` also runs `rql2svg -h`. Most directories receive one of sixteen `RDB_NAMESPACE` values, a private `TMPDIR`, and a CTest resource lock to prevent collisions between stream names, IPC objects, and working files during parallel runs. Tests of global identity, multiple servers, or leftover cleanup use `RUN_SERIAL`. The `it_provenance_guard` fixture checks binaries on `PATH` against build targets and current `test/IntegrationTest/` sources against the manifest generated at configuration time.
-
-  In `build/Debug/`, use `ninja install && ninja test` for the ordinary suite (excluding `valgrind` and, with `RDB_WITH_API=OFF`, `api`). Select other suites or individual tests with `ninja test-valgrind`, `ninja test-api`, `ctest -L rql2svg`, or `ctest -R '^name$' -V`. Use `ctest -N` to list registered tests.
+  What the engine tests check and how to run them. The scenario catalogue, the `covers:` requirement map, and the Valgrind and sanitizer notes are in a separate [test supplement](https://documentation.retractordb.com/tests/).
 
 - **[Python and Jupyter API](python-jupyter-api.md)**
 
