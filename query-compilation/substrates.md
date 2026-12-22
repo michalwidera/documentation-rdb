@@ -157,36 +157,7 @@ If all conditions hold, substrate `it` is considered a duplicate of substrate `i
 
 ### Position in the compilation pipeline
 
-Deduplication follows interval resolution and interleave-shift simplification, before the second substrate-name check. The order in `compiler::compile()` is:
-
-<div class="timeline compact">
-
-- `checkFunctionCalls` - scalar-function names and arity
-- `checkStreamReducerFieldRefs` - stream reducer outside the `FROM` clause
-- `expandStreamGenerators` - stream-family expansion
-- `snapshotNamedSourceRefs` - snapshot of user-written references
-- `extractIntermediateStreams` - substrate extraction
-- `validateSubstratNameUniqueness` - initial check before sorting
-- `expandSchemaWildcards` - expansion of `*` and `[_]`
-- `resolveStreamIntervals` - time-interval computation
-- `factorMatchedHashTimeMoves` - interleave-shift simplification
-- **`deduplicateSubstrats` - duplicate elimination ← this step**
-- `validateSubstratNameUniqueness` - substrate-name validation
-- `resolveFieldReferences` - field-reference resolution
-- `resolveWindowAggregates` - record-history aggregate groups
-- `inferFieldShapes` - result-field shapes
-- `checkRuleConditionShapes` - computability of rule conditions
-- `simplifyFieldExpressions` - field and rule simplification
-- `shareEquivalentSelectComputations` - sharing equivalent SELECT computations
-- `localizeFieldOffsets` - field-offset computation
-- `computeLogicalOrigin` - logical-origin computation
-- `computeStartupLatency` - startup-tail computation
-- `computeRequiredCapacities` - required-history computation
-- `validateConstraints` - operator-constraint validation
-- `applyCapacitiesToStreams` - capacity application
-- `topologicalSort` - final producer–consumer order
-
-</div>
+Deduplication follows interval resolution and interleave-shift simplification, before the second substrate-name check. [The chain of stages](compilation-passes.md#the-chain-of-stages) gives the full order of `compiler::compile()`.
 
 After optimization, public field names must still match the `.desc` descriptors. The compiler computes tails for the final plan. The final topological sort places producers before their consumers.
 
@@ -265,16 +236,16 @@ PUSH_ID(STREAM_ADD_s1_s2, 0)   ← field STREAM_ADD_s1_s2_1 (a from s1)
 PUSH_ID(STREAM_ADD_s1_s2, 1)   ← field STREAM_ADD_s1_s2_2 (b from s2)
 ```
 
-After absorption, `deduplicateSubstrats()` repoints `PUSH_STREAM` from `STREAM_ADD_s1_s2` to `mysum`. Without updating `lSchema`, however, the `PUSH_ID` tokens would still carry the old name, which `localizeFieldOffsets()` cannot find in the offset map. Today this ends compilation with a fatal error. Until 2026-09-14 a missing key silently got offset 0, which is `s3`'s position - the fields from `mysum` were then read from offset 0 instead of offset 1, and the compiler gave no warning.
+After absorption, `deduplicateSubstrats()` repoints `PUSH_STREAM` from `STREAM_ADD_s1_s2` to `mysum`. Without updating `lSchema`, however, the `PUSH_ID` tokens would still carry the old name, which `localizeFieldOffsets()` cannot find in the offset map, and compilation would end with a fatal error.
 
-### The fix: updating lSchema in deduplicateSubstrats
+### Updating lSchema in deduplicateSubstrats
 
 To avoid this discrepancy, after updating the `PUSH_STREAM` tokens, `deduplicateSubstrats()` performs an additional pass over the `lSchema` of every query and rewrites:
 
 - `PUSH_ID(old_name, N)` tokens into `PUSH_ID(new_name, N)` - this covers the fields from `buildOutputSchema` for `STREAM_ADD`,
 - `PUSH_ID2("old_name[N]")` tokens into `PUSH_ID2("new_name[N]")` - this covers the symbolic names created by `buildOutputSchema` for `STREAM_TIMEMOVE`, `STREAM_HASH`, `STREAM_SUBTRACT`.
 
-After the fix, the compiler's output (`xretractor -c`) for stream `merged` from the example above looks correct:
+The compiler's output (`xretractor -c`) for stream `merged` from the example above:
 
 ```rasm
 merged(1/1)

@@ -271,24 +271,26 @@ The names next to `broadcast` denote its `dueNames_` argument, rather than a gua
 
 ## Algebraic realization - tying the code to the equations
 
-Every key part of the algorithm described on this page is a direct realization of equations from [the algebra of regular time series](../mathematical-foundations/algebra-of-regular-time-series.md) and [the formal proofs](../mathematical-foundations/formal-foundations-and-proofs.md).
+The key parts of the algorithm implement equations from [the algebra of regular time series](../mathematical-foundations/algebra-of-regular-time-series.md) and [the formal proofs](../mathematical-foundations/formal-foundations-and-proofs.md).
 
-### Algebraic operators in `SOperations.hpp`
+### Read maps in `SOperations.hpp`
 
-The file `src/include/SOperations.hpp` encodes the algebra operators directly as functions on rational numbers:
+The functions in `src/include/SOperations.hpp` determine which source record a given output record reads:
 
 | Operator | Symbol | Function in code |
 |---|---|---|
-| Interleaving | φ | `Hash(Δa, Δb, i, retPos)` |
-| Left-hand de-interleaving | Θ | `Div(Δa, Δb, i)` |
-| Right-hand de-interleaving | ∼Θ | `Mod(Δa, Δb, i)` |
-| Difference | δ | `Subtract(Δa, Δb, i)` |
-| Aggregation and serialization | Ψ | `agse(offset, step)` |
+| Interleaving | φ | `Hash(deltaA, deltaB, i, retPos)` |
+| Left-hand de-interleaving | Θ | `Div(deltaA, deltaB, i)` |
+| Right-hand de-interleaving | ∼Θ | `Mod(deltaA, deltaB, i)` |
+| Difference | δ | `Subtract(deltaSource, deltaTarget, i)` |
+| Sum | Σ | `Add(deltaOut, deltaSrc, n)` |
 
-Each of these functions is a literal translation of the formula from the algebra. `Div` implements left-hand de-interleaving:
+The intervals are of type `boost::rational<int>`, but the maps do not divide them in that type. They multiply numerators and denominators in `__int128` and obtain the floor or ceiling with a single integer division. `Div` implements left-hand de-interleaving:
 
 ```cpp
-return i + ceilR((i + 1) * deltaA / deltaB);
+const __int128 numerator   = (__int128{i} + 1) * deltaA.numerator() * deltaB.denominator();
+const __int128 denominator = __int128{deltaA.denominator()} * deltaB.numerator();
+return saturatedIndex(i + ((numerator + denominator - 1) / denominator));
 ```
 
 \\[
@@ -298,38 +300,37 @@ a_{n} = c_{n+\left\lceil \frac{(n+1)\Delta_{a}}{\Delta_{b}} \right\rceil}
 `Mod` implements right-hand de-interleaving:
 
 ```cpp
-return i + floorR(i * deltaB / deltaA);
+const __int128 numerator   = __int128{i} * deltaB.numerator() * deltaA.denominator();
+const __int128 denominator = __int128{deltaB.denominator()} * deltaA.numerator();
+return saturatedIndex(i + (numerator / denominator));
 ```
 
 \\[
 b_{n} = c_{n+\left\lfloor \frac{n\Delta_{b}}{\Delta_{a}} \right\rfloor}
 \\]
 
-`Hash` implements the test from the definition of interleaving - the condition \\(\left\lfloor iz \right\rfloor = \left\lfloor (i+1)z \right\rfloor\\) with \\(z = \Delta_{b}/(\Delta_{a}+\Delta_{b})\\) - and returns the corresponding offset into stream A or B.
+`Hash` implements the test from the definition of interleaving: with \\(z = \Delta_{b}/(\Delta_{a}+\Delta_{b})\\) it checks whether \\(\left\lfloor iz \right\rfloor = \left\lfloor (i+1)z \right\rfloor\\). If so, the record comes from stream B; otherwise it comes from stream A. The `retPos` parameter receives the record's index in the selected stream.
 
-The helper functions `floorR()` and `ceilR()` operate exclusively on `boost::rational<int>`, never passing through `double`. This is a direct realization of the requirement from [Theorem 2](../mathematical-foundations/formal-foundations-and-proofs.md): an implicit cast to `float` breaks the assumptions of Fraenkel's theorem - materialization into floating-point form must be deferred until the floor or ceiling operation is explicitly applied.
+The result is exact for every index from 0 to `INT_MAX`, because the computation never passes through `double` and the intermediate products fit in `__int128`. [Theorem 2](../mathematical-foundations/formal-foundations-and-proofs.md) requires this: floating-point rounding before the floor or ceiling breaks the assumptions of Fraenkel's theorem. An index above `INT64_MAX` is replaced with that limit; no record has such an index.
 
-### `TimeLine` as the minimal basis of a covering system
+The window `@` (aggregation and serialization, Ψ) has no separate map. `dataModel` computes the position in the sequence of flattened source values, and `floorDiv()` from the same file, an integer division that rounds down, converts it to a record index.
 
-The `TimeLine` constructor determines the **primitive set of intervals** - removing every delta that is an integer multiple of another delta in the set. An interval is primitive when no smaller interval in the set divides it with a natural quotient. This is the computation of the minimal covering system in the sense of Fraenkel's theorem: only primitive deltas generate independent Beatty sequences, and only they are needed to determine the complete time grid.
+### `TimeLine`: a time grid in integer ticks
 
-The `getNextTimeSlot()` method - marked with the comment `// MAGIC Warning` in the source - generates successive grid points as:
+The `TimeLine` constructor discards every interval that is an integer multiple of a smaller interval in the set. No slot is lost: every deadline of a discarded interval is also a deadline of a retained one.
+
+Each retained interval is an integer number \\(k_{i}\\) of ticks of the common base \\(\tau\\). `getNextTimeSlot()` computes the next slot as:
 
 \\[
-t_{k} = \min_{\delta \in \mathrm{sr}} \left(\delta \cdot \mathrm{counter}[\delta]\right)
+t = \tau \cdot \min_{i} \left(m_{i} k_{i}\right)
 \\]
 
-where `sr` is the primitive set of intervals, and \\(\mathrm{counter}[\delta]\\) counts the "hits" recorded so far for each delta. The two-phase loop - first determining the minimum, then incrementing the counters separately - guarantees correct handling of collisions: several deltas can determine the same slot at once.
+where \\(m_{i}\\) is the number of the nearest deadline of interval \\(i\\). The method then increments the counter of every interval whose deadline falls at that time. Several intervals can therefore point to the same slot, but the slot appears on the grid once. The compared values are integers, so rounding error does not build up over time. The timeline ends at its [horizon](#timeline-horizon).
 
-> **ℹ️ Info**
->
-> The `// MAGIC Warning` comment in `CRSMath.cpp`'s source means the algorithm is correct for a non-obvious reason. Intuition alone is not enough - correctness is guaranteed by Fraenkel's theorem. Because `sr` contains only primitive intervals (none a multiple of another), the counters for the individual deltas never "get ahead of each other" in a way that would skip or duplicate a slot. A collision - when two deltas point to the same slot - is a legitimate case, handled by the second loop. The "magic" is that the simple formula `min(δ·counter[δ])`, with automatic incrementing, is equivalent to a full Beatty-sequence generator for the entire covering system.
-
-### `isThisDeltaAwaitCurrentTimeSlot()` as a Beatty-sequence membership test
+### `isThisDeltaAwaitCurrentTimeSlot()`: a divisibility test
 
 ```cpp
-boost::rational<int> value = ctSlot_ / inDelta;
-return (value.denominator() == 1);
+return slotsAt(ctSlot_, inDelta).has_value();
 ```
 
-The test checks whether \\(t_{\mathrm{slot}} / \Delta \in \mathbb{N}\\) - whether the current slot is an integer multiple of the query's delta. In the language of Beatty-sequence theory: a point \\(t\\) belongs to the sequence of density \\(\Delta\\) if and only if \\(t/\Delta\\) is a natural number. The condition on the denominator equaling 1 follows from `boost::rational` arithmetic - the fraction is always in reduced form, so a denominator of 1 means exactly an integer, with no rounding involved.
+A query is due in the current slot if and only if \\(t_{\mathrm{slot}} / \Delta \in \mathbb{N}\\). `slotsAt()` checks this with the remainder of a division of numerator and denominator products in `__int128`. It returns the slot number when the remainder is zero, and no value otherwise.

@@ -94,7 +94,7 @@ The command does not start a plan. It attempts to acquire locks on recognized re
 | Scope | Action |
 | --- | --- |
 | Instance lock files | Scans `paths.lock_dir` selected by configuration, defaulting to the process's temporary directory. |
-| IPC identities | Scans the shared `/tmp`; removes an abandoned lock and its command queue, response segment, and map mutex. Objects of an instance with a live slot on the bus of the current namespace are kept. |
+| IPC identities | Scans the shared `/tmp`; removes an abandoned lock and its command queue and response segment. Objects of an instance with a live slot on the bus of the current namespace are kept. |
 | Bus | Removes segments of the current `xrdbbus_v7` layout that nobody holds through a presence lock and in which no slot belongs to a live instance. |
 
 The scope is not restricted to an instance selected with `--name` or a single `RDB_NAMESPACE`. Filesystem permissions still control access to resources. The command does not enumerate or remove client response queues; it also leaves v5 and older segments untouched because they do not participate in the presence-lock protocol.
@@ -186,10 +186,11 @@ In this mode, options for creating diagrams and diagnostic dumps, described in m
 
 ## Configuration file (TOML)
 
-The `--config` option (short form `-g`) points at a configuration file, including in `-c` mode; without it the program searches two locations in layered fashion, in the order given, each later layer overriding keys from the previous one:
+The `--config` option (short form `-g`) points at a configuration file, including in `-c` mode; without it the program searches the locations below in layered fashion, in the order given, each later layer overriding keys from the previous one:
 
 1. `/etc/retractor/retractor.toml` - system layer,
-2. `$XDG_CONFIG_HOME/retractor/retractor.toml` (or `~/.config/retractor/retractor.toml`) - user layer.
+2. on macOS only: `/usr/local/etc/retractor/retractor.toml`, then `/opt/homebrew/etc/retractor/retractor.toml` - system layers under the installation prefixes,
+3. `$XDG_CONFIG_HOME/retractor/retractor.toml` (or `~/.config/retractor/retractor.toml`) - user layer.
 
 The absence of discovered files is a **valid state** - the program starts with default values. An existing file with invalid TOML stops startup: the program returns a nonzero exit code and reports an ERROR diagnostic naming the file and cause, including in Release builds. Every loaded layer must be valid, even if a later layer would override its keys. With an explicit path (`--config`), a missing file remains an error as well. The same configuration loader is used by `xqry` (`--config`, short option `-e`) and `xtrdb`; these programs also refuse to run with a malformed file. The `--help` option works in all three programs regardless of the configuration; `xretractor` then reports the error in the `Config:` line of its help. The `[ipc]` and `[timing]` sections apply to the engine and the `xqry` client.
 
@@ -208,6 +209,7 @@ The absence of discovered files is a **valid state** - the program starts with d
 | `timing.query_no_data_timeout_ms` | `10000` | No-data timeout after which the `xqry` client considers the server dead. |
 | `scheduling.rt_priority` | `50` | `SCHED_FIFO` priority in `--realtime` mode; allowed range 1–99. |
 | `paths.lock_dir` | _(system temp directory)_ | Directory for instance lock files. For systemd services, `/var/run/retractor` or `$XDG_RUNTIME_DIR` is recommended. A nonempty path must be absolute in every loaded layer; a relative path stops startup with an ERROR diagnostic naming the file and cause, including in Release. An empty value keeps the default temporary directory. It does not change the fixed `/tmp` directory for IPC identity locks. |
+| `embedded.lenient_lock_dirs` | _(none)_ | Read only by the embedded engine ([Python API](../python-jupyter-api.md)), and only from an explicitly given configuration file. A list of absolute paths to lock directories where only a held lock refuses access; other directories are checked strictly. Without the key, only the system temporary directory is lenient. An invalid entry gives `ConfigError`. `xretractor`, `xqry`, and `xtrdb` do not use this key. |
 | `server.autoname` | `false` | Generates a name when neither `--name` nor `--autoname` was given. An explicit `--name` wins. `false` preserves the historical unnamed instance. |
 | `service.query_file` | _(value from the build configuration)_ | The query file overwritten when a set is handed to a running service. Used only as a fallback, when the service did not report its own `QUERYFILE` in the lock file. It must match the `ExecStart` argument of the systemd unit - configuration does not change `ExecStart`. |
 | `service.unrestricted` | `false` | Allows a `DO SYSTEM` rule in a plan accepted over the `xqry --reset` channel. The default value refuses such a plan as a whole (→ [xqry](xqry.md#the-do-system-rule-does-not-pass-through-this-channel)). With `true` the instance leaves a warning in the log at every start, and anyone able to open its IPC objects runs shell commands under its account. The key is read at process start-up, so it is set by the same authority that writes the service's plan file; it never opens the ad-hoc channel. |
@@ -269,7 +271,7 @@ Startup, plan delivery, reset, and ad hoc import share storage checks before cha
 | Environment error K4: missing `DECLARE` source, denied access, I/O failure, unreadable counter, or a symbolic link at an output path (`ELOOP`) | `EIO` (`5`); during execution, `FATAL (environment):` | preserved for another start after repair |
 | Engine invariant violation, `rdb::fatal()` or the `FatalError` boundary | `EXIT_FAILURE` (`1`), `FATAL:` | cleared by exit cleanup |
 
-The core propagates execution errors through Result. The xretractor boundary distinguishes `Errc::IO` from an internal error and runs the corresponding termination procedure; `rdb::fatal()` uses the handler installed by the launcher. The systemd unit since #475 also uses `ExecStopPost`: after SIGABRT or OOM kill it clears the plan file, because these terminations do not run `atexit`. An ordinary I/O failure preserves the plan. This policy requires the current unit and `xretractor-stop-post` helper, rather than only replacing the binary. `it_service_abort-run` guards it.
+The core propagates execution errors through Result. The xretractor boundary distinguishes `Errc::IO` from an internal error and runs the corresponding termination procedure; `rdb::fatal()` uses the handler installed by the launcher. The systemd unit also uses `ExecStopPost`: after SIGABRT or OOM kill it clears the plan file, because these terminations do not run `atexit`. An ordinary I/O failure preserves the plan. This policy requires the current unit and `xretractor-stop-post` helper, rather than only replacing the binary. `it_service_abort-run` guards it.
 
 `EIO` identifies the process error category; causes such as `EACCES` or `ENOSPC` appear in diagnostics. Outside a unit, the operator's `.rql` file remains unchanged. Compile-only mode (`-c`) neither checks declared sources, storage files or the counter nor clears the query file, even inside a unit. A reset or ad hoc request refused before acceptance returns the reason to the client, while the running server keeps its plan.
 

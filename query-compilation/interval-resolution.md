@@ -91,7 +91,7 @@ SELECT ... STREAM c FROM a @ (step, window)
 
 \\[\Delta_c = \frac{\Delta_a \cdot \text{step}}{F_{a}}\\]
 
-AGSE (the Episode Series Generation Algorithm) generates sliding windows. `F_a` is the number of flat values in a source record, determined by `descriptorStorage().flatElementCount()`. The step counts these values, so the output interval depends on the step and the input record width. The output window size determines the number of values in the window.
+AGSE (Aggregation and Serialization) generates sliding windows. `F_a` is the number of flat values in a source record, determined by `descriptorStorage().flatElementCount()`. The step counts these values, so the output interval depends on the step and the input record width. The output window size determines the number of values in the window.
 
 ### De-hash operators (STREAM\_DEHASH\_DIV, STREAM\_DEHASH\_MOD)
 

@@ -72,7 +72,7 @@ The dump file contains no `.desc` header - when opening it in `xtrdb`, the schem
 ```
 $ xtrdb
 > storage temp
-> open str1_anomaly_log_dump { INTEGER a }
+> open str1_anomaly_log_dump.tmp { INTEGER a }
 > size
 > list 6
 > quit

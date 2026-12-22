@@ -195,7 +195,7 @@ The file contains raw binary records with no header at all - every record has th
 ```
 $ xtrdb
 > storage <path>
-> open <stream>_<rule>_dump { <type> <field> }
+> open <stream>_<rule>_dump.tmp { <type> <field> }
 > list
 > quit
 ```

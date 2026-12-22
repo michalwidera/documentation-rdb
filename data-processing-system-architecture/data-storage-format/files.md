@@ -119,7 +119,7 @@ The value is always stored in **lowest terms**, and the denominator is always **
 * a whole number is stored as `n/1` - a `RATIONAL` field with denominator 1 is exactly an integer, with no rounding involved (the slot-divisibility test in the [query tree traversal algorithm](../../query-execution/query-tree-traversal-algorithm.md) relies on the same invariant);
 * the denominator is never zero - no write path in the system produces such a pair.
 
-The invariant describes writing, however, not every file that can be handed to the engine. Since 23 September 2026 the read path checks it at the bytes-to-value boundary: a pair whose denominator is less than or equal to zero yields `NULL`, not a rational number. This covers a zeroed record (`0/0`), a denominator equal to `INT_MIN`, and the pair `INT_MIN/-1` - exactly the bytes on which the previous version terminated the process with `SIGFPE`. A pair with a positive denominator also passes through normalization, so a reducible representation comes back reduced (`2/4` as `1/2`). The pair `1/-2` yields `NULL` because its denominator is negative. For a file written by the system this changes nothing - it contains no such pairs.
+The invariant describes writing, however, not every file that can be handed to the engine. The read path checks it at the bytes-to-value boundary: a pair whose denominator is less than or equal to zero yields `NULL`, not a rational number. This covers a zeroed record (`0/0`), a denominator equal to `INT_MIN`, and the pair `INT_MIN/-1`. A pair with a positive denominator also passes through normalization, so a reducible representation comes back reduced (`2/4` as `1/2`). The pair `1/-2` yields `NULL` because its denominator is negative. For a file written by the system this changes nothing - it contains no such pairs.
 
 `RATIONAL` fields are produced by the `MIN`, `MAX`, `AVG`, and `SUMC` reducers when the input value has type `BYTE`, `INTEGER`, `UINT`, or `RATIONAL`. This covers current-record reducers in `FROM`, the deprecated `.min`/`.max`/`.avg`/`.sumc` notation, and record-history `AGG(expression : W)` in the `SELECT` list. `FLOAT` and `DOUBLE` inputs preserve their types (→ [Aggregate Operators](../../query-language-construction/select-command/aggregate-operators.md)). A reducer over integer or rational input is, in practice, the main source of `RATIONAL` in an artifact.
 
@@ -195,9 +195,9 @@ Record size: INTEGER (4 B) + FLOAT (4 B) = **8 bytes**. After 50 records have be
 
 ### Reading a record that does not exist
 
-A request for an index past the last record - or a read from an empty store - is not a successful read. Since 23 September 2026 `storage::read()` and `storage::revRead()` return a separate `NoSuchRecord` status, zero the destination buffer, and set the **entire null pattern to true**: a record that does not exist is an undetermined value, not a zero record. This is the same convention `dataModel::fetchBack()` and `fetchForward()` apply to a read beyond the accumulated history.
+A request for an index past the last record - or a read from an empty store - is not a successful read. In that case `storage::read()` and `storage::revRead()` return a separate `NoSuchRecord` status, zero the destination buffer, and set the **entire null pattern to true**: a record that does not exist is an undetermined value, not a zero record. This is the same convention `dataModel::fetchBack()` and `fetchForward()` apply to a read beyond the accumulated history.
 
-This matters for the result, not only for diagnostics. Previously that branch returned success and marked the zeroed record explicitly as **not** null, so `NULL` absorption did not kick in and the `MIN`, `MAX`, `SUMC`, and `AVG` reducers folded a fabricated zero into the result instead of skipping the missing record (→ [Aggregate Operators](../../query-language-construction/select-command/aggregate-operators.md)). The `xtrdb` tool distinguishes an initial out-of-range refusal (`record out of range`, with no payload change) from a failed read of an allowed index (`error` and, for a list, `fetch error`). See [xtrdb](../../appendices/command-line-options/xtrdb.md#reading-and-writing-records) for details.
+This matters for the result, not only for diagnostics. It lets the `MIN`, `MAX`, `SUMC`, and `AVG` reducers skip the missing record instead of folding a false zero into the result (→ [Aggregate Operators](../../query-language-construction/select-command/aggregate-operators.md)). The `xtrdb` tool distinguishes an initial out-of-range refusal (`record out of range`, with no payload change) from a failed read of an allowed index (`error` and, for a list, `fetch error`). See [xtrdb](../../appendices/command-line-options/xtrdb.md#reading-and-writing-records) for details.
 
 The null pattern lives in the payload and in the `.meta` index, that is, inside the engine. A `DO DUMP` dump does not carry it - a non-existent record is written there as zeros indistinguishable from data (→ [Alerting implementation](../../query-execution/alerting-implementation.md#the-dump-contract-values-only-no-null-and-no-gaps)).
 
@@ -467,7 +467,7 @@ _Fig. 19. Persistence and state recovery after a restart_
 | `segments()` | Returns all RLE segments: committed (from disk) plus the current one (from memory), if non-empty. Does not include overrides from `.meta.shadow`. Used for inspection and tests. |
 | `totalRecords()` | The sum of records across all segments (committed + pending). |
 | `isEmpty()` | Shorthand for `totalRecords() == 0`. |
-| `rotate(percounter)` | Rotates the index file: renames the current `.meta` file to `.meta.old<N>`, creates a new empty file. Called by `storage::detectStartupState()` after detecting data-file rotation (data file empty, index non-empty). When `percounter < 0`, the file is not renamed - only an index reset is performed. |
+| `rotate(percounter, reopen)` | Rotates the index file: writes the pending entry and renames the current `.meta` file to `.meta.old<N>`. Called by the `storage` destructor at session shutdown with `reopen=false`, which detaches the index from the file without creating a new one. With `reopen=true` it creates an empty index for further writes. When `percounter < 0`, the file is not renamed. |
 | `reset()` | Clears the index in place: zeroes the counters, rewrites the file with only the header, without renaming it. Also calls `discardShadow()`. Called by `storage` when clearing without preserving history (e.g. after `purge()`). |
 
 ### The index-shadow interface
@@ -489,7 +489,7 @@ storage.write(rec1)           → onRecordAppended([F,F,F]) + flushCurrentEntry(
 storage.write(rec2_val_null)  → onRecordAppended([T,F,F]) + flushCurrentEntry()
 storage.write(rec3)           → onRecordAppended([F,F,F]) + flushCurrentEntry()
 
-The .meta file after the above operations (4 flushes, 2 segments):
+The .meta file after the above operations (4 flushes, 3 segments):
   [isGap=F, count=2, bitset=[F,F,F]]   ← entry 0
   [isGap=F, count=1, bitset=[T,F,F]]   ← entry 1  (rec2)
   [isGap=F, count=1, bitset=[F,F,F]]   ← entry 2  (rec3, currently in memory)
@@ -509,7 +509,7 @@ The shadow file allows modification of recorded records without destroying the o
 
 | Field      | Size          | Description                     |
 | ---------- | ------------- | -------------------------------- |
-| `position` | 8 B (size\_t) | the record's index in the main file |
+| `position` | 8 B (size\_t) | the record's byte offset in the main file (`i × R`) |
 | `data`     | R bytes       | the record's new values          |
 
 Every modification appends a new entry to the end of the shadow file. With multiple modifications of the same record, the file may contain multiple entries for the same position - the most recent one is the current one.
@@ -523,7 +523,7 @@ Read priority is the rule for deciding which source the system should return a r
 %% pdf-width: 100%
 flowchart LR
     Q["Read record at position P"]
-    Q --> SH{"Look up P in .shadow\n(from the end)"}
+    Q --> SH{"Look up position P×R in .shadow\n(from the end)"}
     SH -->|found| RET1["Return data from .shadow\n(the most recent modification)"]
     SH -->|not found| MAIN["Read from the main file\npread(fd, pos=P×R)"]
     MAIN --> RET2["Return the original data"]
@@ -543,10 +543,10 @@ sequenceDiagram
     participant Shadow as .shadow
     participant Main as main file
 
-    App->>Shadow: read all entries (i, data_i)
+    App->>Shadow: read all entries (position, data_i)
     loop for every entry
-        Shadow-->>App: (position=i, data=data_i)
-        App->>Main: pwrite(data_i, offset=i×R)
+        Shadow-->>App: (position=i×R, data=data_i)
+        App->>Main: pwrite(data_i, offset=position)
     end
     App->>Shadow: ftruncate(0) - clear the shadow file
 ```
@@ -563,7 +563,7 @@ Fig. 21 shows the flow of `merge()`: successive `(position, data)` entries from 
 # Modification: field 0 → 999
 
 # The .shadow file after the modification:
-# offset 0: [position=2 (8B)][999, 200 (8B)]
+# offset 0: [position=16 (8B)][999, 200 (8B)]   (16 = 2 × 8B)
 ```
 
 Reading record 2 will return `[999, 200]`. Reading records 0 and 1 will return data from the main file (they have no entries in the shadow file).
@@ -651,7 +651,7 @@ sequenceDiagram
 
     Proc1->>Meta: onRecordAppended([F,F,F]) × 5
     Proc1->>MS: onRecordModified(2, [T,T,T]) → append entry (index=2)
-    Note over Meta: .meta unchanged [allNull×5]
+    Note over Meta: .meta unchanged [allPresent×5]
     Note over MS: .meta.shadow: [(index=2, [T,T,T])]
 
     Note over Proc1: restart
@@ -675,7 +675,7 @@ _Fig. 23. Index shadow - restoring null patterns after a restart_
 
 # Operations:
 storage.write(rec2_corrected, pos=2)
-  → .shadow: append (position=2, data_corrected)
+  → .shadow: append (position=2×R, data_corrected)
   → storageShadow.onRecordModified(2, [F,F,F])
     → .meta.shadow: append (index=2, [F,F,F])
 

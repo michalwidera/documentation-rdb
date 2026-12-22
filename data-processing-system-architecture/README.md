@@ -42,7 +42,7 @@ The chapter is built in layers - from the general view down to implementation de
 
 - **[Artifact Analysis](artifact-analysis.md)**
 
-  The `xtrdb` tool - an interactive binary-file inspector modeled after the dbase style. The `.open`, `.desc`, `.list`, `.rlist`, and `.meta` commands let you browse the contents of artifacts without knowing the binary format. The tool is also used to verify determinism: the same input data should always produce identical results.
+  The `xtrdb` tool - an interactive binary-file inspector modeled after the dbase style. The `open`, `desc`, `list`, `rlist`, and `meta` commands let you browse the contents of artifacts without knowing the binary format. The tool is also used to verify determinism: the same input data should always produce identical results.
 
 </div>
 

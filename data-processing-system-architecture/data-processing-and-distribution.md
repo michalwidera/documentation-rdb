@@ -53,9 +53,9 @@ I suggest opening a second terminal window and continuing the session there. In 
 $ xqry -d
 name  | duration | size | count | location      | cap
 ------+----------+------+-------+---------------+----
-str1  | 1/10     | 6912 | 864   |               | 0
-core0 | 1/10     | -1   | 49    | datafile1.txt | 1
-core1 | 1/5      | -1   | 25    | /dev/urandom  | 1
+core0 | 1/10     | -1   | 50    | datafile1.txt | 4
+core1 | 1/5      | -1   | 24    | /dev/urandom  | 3
+str1  | 1/10     | 384  | 48    |               | 0
 ```
 
 Something similar should appear. Of course, the counters for str1 should differ. It's logical that with every read we'll get larger values for the accumulated size of the str1 stream.

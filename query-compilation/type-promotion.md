@@ -33,7 +33,7 @@ SELECT core0[_] * core1[_] STREAM scaled FROM core0 + core1
 
 The type, length, and multiplicity of a field are determined by a **single compiler pass** - `compiler::inferFieldShapes()` - which executes the field's reverse-Polish program on a stack of *types*, exactly the way `expressionEvaluator` executes it on a stack of *values*. The pass runs after field references and window aggregates have been resolved, and **before** expression simplification, so the descriptor does not depend on any optimizer switch.
 
-Until September 2026 the same question was answered by four local rules, none of which saw the whole expression. The parser started from `INTEGER` and recognized `FLOAT` or `DOUBLE` only when the cast was the **last** token of the program; a separate pass inferred `STRING`; the window reduction type was settled somewhere else again. That produced three results inconsistent with the value the engine wrote into the field: `SELECT source[0]` over a `DOUBLE` field yielded `INTEGER`, `to_float('2.5') * 2` yielded `INTEGER`, and `to_integer(AVG(x : 10)) + 1` fell back to `RATIONAL`.
+The field type therefore matches the value the engine writes into the field: `SELECT source[0]` over a `DOUBLE` field yields `DOUBLE`, `to_float('2.5') * 2` yields `FLOAT`, and `to_integer(AVG(x : 10)) + 1` yields `INTEGER`.
 
 ## Contract rules
 

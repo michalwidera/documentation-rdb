@@ -36,7 +36,7 @@ Each row of the map corresponds to one RLE segment or one data segment:
 
 | Column | Content |
 | ---- | --------- |
-| `[shadow]` | For an artifact without retention: the number of unwritten modifications (`N updates`). For segmented retention: the segment label `sN` with its modification count. |
+| `[shadow]` | For an artifact without retention: the number of unwritten modifications (`N updates`), without their location. For segmented retention: the segment label `sN` with its modification count. |
 | `[binary data]` | The record-index range in the binary file (`begin-end`), or the segment label `sN begin-end`. Rows for a transmission gap have this field empty. |
 | `[meta index]` | Description of the RLE segment from the `.meta` file: number of records and the null pattern in the form `[====]`. |
 
@@ -85,7 +85,7 @@ $ xtrdb -s measurement
 ├────────────┼───────────────┼─────────────────────────────────┤
 │            │ 0-100         │ [====] 100 records, no nulls    │
 ├────────────┴───────────────┴─────────────────────────────────┤
-│   DESCRIPTOR  measurement.desc                          43 B │
+│   DESCRIPTOR  measurement.desc                          41 B │
 │   INTEGER  ts                                            4 B │
 │   FLOAT  value                                           4 B │
 │   Record size:                                           8 B │
@@ -99,17 +99,18 @@ $ xtrdb -s measurement
 │   Legend: [====] data  [----] partial null                   │
 │           [~~~~] nullfill  [XXXX] gap                        │
 ├──────────────────────────────────────────────────────────────┤
-│   SHADOW      measurement.shadow (missing)               0 B │
+│   SHADOW      measurement.shadow                         0 B │
+│   Updates: 0                                                 │
 └──────────────────────────────────────────────────────────────┘
 ```
 
-Interpretation: one RLE segment, no gaps, no nulls, no shadow file present. The binary file is exactly 100 × 8 = 800 bytes.
+Interpretation: one RLE segment, no gaps, no nulls, an empty shadow file (`Updates: 0`). The binary file is exactly 100 × 8 = 800 bytes.
 
 ---
 
 ## Example 2 - an artifact with a transmission gap and a modification
 
-Stream `sensor` with three fields. After 50 records there was a gap (10 interval units), then 30 records arrived with partial gaps in the `pressure` field. Two records were later modified (a shadow file is present):
+Stream `sensor` with three fields. After 50 records there was a gap (10 interval units), then 30 records arrived with partial gaps in the `pressure` field. Two records from the last segment were later modified (a shadow file is present):
 
 ```desc
 {
@@ -130,11 +131,11 @@ $ xtrdb -s sensor
 ├──────────────────────────────────────────────────────────────┤
 │ [shadow]   │ [binary data] │ [meta index]                    │
 ├────────────┼───────────────┼─────────────────────────────────┤
-│            │ 0-50          │ [====] 50 records, no nulls     │
+│ 1 updates  │ 0-50          │ [====] 50 records, no nulls     │
 │            │               │ [XXXX] 10 records, gap          │
-│ 2 updates  │ 50-80         │ [----] 30 records, some nulls   │
+│ 1 updates  │ 50-80         │ [----] 30 records, some nulls   │
 ├────────────┴───────────────┴─────────────────────────────────┤
-│   DESCRIPTOR  sensor.desc                               52 B │
+│   DESCRIPTOR  sensor.desc                               56 B │
 │   INTEGER  ts                                            4 B │
 │   FLOAT  temp                                            4 B │
 │   FLOAT  pressure                                        4 B │
@@ -143,18 +144,18 @@ $ xtrdb -s sensor
 │   DATA        sensor                                   960 B │
 │   Records: 80                                                │
 ├──────────────────────────────────────────────────────────────┤
-│   META        sensor.meta                               60 B │
+│   META        sensor.meta                               62 B │
 │   Segments: 3   Records: 80                                  │
-│   [===========50===========][XXgap:10XX][-------30---------] │
+│   [==============50===============][gap:][-------30--------] │
 │   Legend: [====] data  [----] partial null                   │
 │           [~~~~] nullfill  [XXXX] gap                        │
 ├──────────────────────────────────────────────────────────────┤
-│   SHADOW      sensor.shadow                             26 B │
+│   SHADOW      sensor.shadow                             40 B │
 │   Updates: 2                                                 │
 └──────────────────────────────────────────────────────────────┘
 ```
 
-Interpretation: the binary file contains 80 records (the gap takes no space in the data file); the gap is encoded solely in `.meta`. The `[binary data]` column shows an empty range for the gap segment - there is no binary data for it. The `pressure` field in records 50–79 has null values in some records (`[----]`).
+Interpretation: the binary file contains 80 records (the gap takes no space in the data file); the gap is encoded solely in `.meta`. The `[binary data]` column shows an empty range for the gap segment - there is no binary data for it. On the META bar, a short segment has a truncated label (`[gap:]`); the `[meta index]` column gives the length of the gap. The `[shadow]` column does not show where the changes are: when the map has several rows, the program splits the number of changes evenly between the first and the last one. The total in `Updates` in the SHADOW section is the figure to rely on. The `pressure` field in records 50–79 has null values in some records (`[----]`).
 
 ---
 
@@ -166,7 +167,7 @@ Stream `buffer` with cyclic retention: up to 10 segments of 100 records each (10
 {
   DOUBLE   value
   TYPE     DEFAULT
-  RETENTION 1000 100
+  RETENTION 100 10
 }
 ```
 
@@ -180,9 +181,9 @@ $ xtrdb -s buffer
 ├──────────────────────────────────────────────────────────────┤
 │ [shadow]   │ [binary data] │ [meta index]                    │
 ├────────────┼───────────────┼─────────────────────────────────┤
-│ s0         │ s0 0-100      │ [====] 100 records, no nulls    │
-│ s1         │ s1 100-200    │ [====] 100 records, no nulls    │
-│ s2         │ s2 200-280    │ [====] 80 records, no nulls     │
+│ s0         │ s0 0-100      │ [====] 280 records, no nulls    │
+│ s1         │ s1 100-200    │                                 │
+│ s2         │ s2 200-280    │                                 │
 ├────────────┴───────────────┴─────────────────────────────────┤
 │   DESCRIPTOR  buffer.desc                               48 B │
 │   DOUBLE  value                                          8 B │
@@ -205,7 +206,7 @@ $ xtrdb -s buffer
 ├──────────────────────────────────────────────────────────────┤
 │   META        buffer.meta                               26 B │
 │   Segments: 1   Records: 280                                 │
-│   [=========================280===========================]  │
+│   [==========================280===========================] │
 │   Legend: [====] data  [----] partial null                   │
 │           [~~~~] nullfill  [XXXX] gap                        │
 ├──────────────────────────────────────────────────────────────┤
@@ -213,4 +214,4 @@ $ xtrdb -s buffer
 └──────────────────────────────────────────────────────────────┘
 ```
 
-Interpretation: the `[binary data]` column shows each segment with its `sN` label and its global index range. The DATA TOTAL section gives a full breakdown: `src=0` (no records outside the segments), `seg=280` (all records within segments). Once the buffer fills up (10 segments × 100 = 1000 records), the oldest segment will be deleted and a new one appended.
+Interpretation: the `[binary data]` column shows each segment with its `sN` label and its global index range. The `[meta index]` column has only one entry because the RLE index is shared by all segments and the 280 records have the same null pattern. The `(missing)` note in the SHADOW section is correct here: with retention, every segment has its own shadow file (`buffer_segment_0.shadow` and so on), and `buffer.shadow` is not created. The DATA TOTAL section gives a full breakdown: `src=0` (no records outside the segments), `seg=280` (all records within segments). Once the buffer fills up (10 segments × 100 = 1000 records), the oldest segment will be deleted and a new one appended.

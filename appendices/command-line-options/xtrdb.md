@@ -46,35 +46,34 @@ $ xtrdb
 .help
 exit|quit|q                     exit
 quitdrop|qd                     exit & drop artifacts (data, .desc, .meta)
-open file [schema]              open or create database with schema
-                                example: .open test_db { INTEGER data 
-                                STRING name[3] }
 storage [path]                  set storage path for database
 policy [name]                   set storage policy
-dropfile [file1] [file2] ... }  remove listed file(s), end with }
-desc|descc                      show schema
-read|rread [n]                  read record from database into payload
-write [n]                       from payload send record to database
-purge                           remove all records from database
-append                          append payload to database
-set [field][value]              set payload field value
-setpos [position][number value] set payload field number value
-getpos [position]               show payload field value
-status                          show current payload status
-rox                             remove on exit flip (data, .desc, .meta)
-print|printt                    show payload
-list|rlist [count]              print first records
-input [[field][value]]          fill payload
-hex|dec                         type of input/output of byte/number fields
-size                            show database size in records
-cap [value]                     set device stream backread capacity
-dump                            show payload memory
-meta                            show meta index (null patterns) for open db
-metaraw                         show internal meta file structure
 echo                            print message on terminal
 system                          execute system command
 #|rem [text]                    comment line
 help|h                          show this help
+append                          append payload to database
+cap [value]                     set device stream backread capacity
+desc|descc                      show schema (descc: compact single-line)
+dropfile [file1] [file2] ... }  remove listed file(s), end with }
+dump                            show payload memory
+getpos [position]               show payload field value
+hex|dec                         type of input/output of byte/number fields
+input [[field][value]]          fill payload
+list|rlist [count]              print first records
+meta                            show meta index (null patterns) for open db
+metaraw                         show internal meta file structure
+open file [schema]              open or create database with schema
+                                example: open test_db { INTEGER value STRING name[3] }
+print|printt                    show payload (printt: single-line tabular)
+purge                           remove all records from database
+read|rread [n]                  read record from database into payload
+rox                             remove on exit flip (data, .desc, .meta)
+set [field][value]              set payload field value
+setpos [position][number value] set payload field number value
+size                            show database size in records
+status                          show current payload status
+write [n]                       from payload send record to database
 ```
 
 ---
@@ -95,7 +94,7 @@ help|h                          show this help
 | `storage [path]` | Set the working directory. Subsequent `open` commands look for the file at this path.                  |
 | `policy [name]`    | Set the storage policy (`DEFAULT`, `DIRECT`, `POSIX`, `MEMORY`, …). Must precede `open`. |
 
-TOML configuration is loaded from the standard locations: `/etc/retractor/retractor.toml`, then `$XDG_CONFIG_HOME/retractor/retractor.toml` or `~/.config/retractor/retractor.toml`. `xtrdb` has no `--config` option; for a custom lock directory or `storage.ref_dirs` setting, place those keys in one of these layers.
+TOML configuration is loaded from the standard locations: `/etc/retractor/retractor.toml` (on macOS also [two further system layers](xretractor.md#configuration-file-toml)), then `$XDG_CONFIG_HOME/retractor/retractor.toml` or `~/.config/retractor/retractor.toml`. `xtrdb` has no `--config` option; for a custom lock directory or `storage.ref_dirs` setting, place those keys in one of these layers.
 
 ---
 

@@ -19,7 +19,9 @@ DECLARE v INTEGER, w INTEGER STREAM source, 1 TEXTFILE 'source.txt'
 SELECT v-w+1, v/w*2 STREAM precedence FROM source
 ```
 
-For input row `12 3`, the result is `10, 8`. Equal precedence within each pair applies since fix #554. Previously, `+` bound more strongly than `-`, and `*` more strongly than `/`: these fields yielded `8, 2`. To retain the earlier grouping deliberately, write it explicitly as `v-(w+1)` and `v/(w*2)`.
+For input row `12 3`, the result is `10, 8`.
+
+**Backward compatibility:** in releases before 0.1.12, `+` bound more strongly than `-`, and `*` more strongly than `/`: these fields yielded `8, 2`. To keep that grouping in an old plan, write it explicitly as `v-(w+1)` and `v/(w*2)`.
 
 Exponentiation examples:
 
@@ -47,8 +49,6 @@ The `int_overflow_returns_null` and `rational_overflow_returns_null` cases in `u
 > **⚠️ Warning** After an interleave `A#B`, do not refer to its components as `A[0]`, `A.field`, `A[_]`, or `A.*`. An interleave has one shared schema; use the output stream name or recover a component with `&` or `%`. See [Aliasing](../../query-compilation/aliasing.md).
 
 ## Unary operators
-
-The behavior in this section requires an engine version containing the fix for [#328](https://github.com/michalwidera/retractordb/issues/328).
 
 The operators `+`, `-`, and `~` accept a field, a function result, or a parenthesized expression. Each item in the `SELECT` list still produces one output field, and an operand in a `RULE` condition remains part of that condition.
 

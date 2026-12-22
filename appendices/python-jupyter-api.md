@@ -1,6 +1,6 @@
 # Python and Jupyter API
 
-This chapter describes the embedded-engine API on `master` after merging epic #445 in PR #510 and the #511 Result port in PR #512, including the storage-directory contract of #450. Separate pages cover [wheel and Jupyter installation](../system-installation/python-jupyter.md), [building the library](../system-installation/python-build.md), and [notebook acceptance](notebook-acceptance.md). [C2/C3 history](embedded-integration-history.md) does not replace this contract. An existing wheel can come from an earlier revision; its package version alone does not establish that it contains these changes.
+This chapter describes the API of the engine embedded in the `retractordb` 0.1.15 package, including the storage-directory contract. Separate pages cover [wheel and Jupyter installation](../system-installation/python-jupyter.md), [building the library](../system-installation/python-build.md), and [notebook acceptance](notebook-acceptance.md). [C2/C3 history](embedded-integration-history.md) does not replace this contract.
 
 ## Roles and scope
 
@@ -165,7 +165,7 @@ Invalid input should not reach the fatal path: for example, the compiler refuses
 
 Use `DataLoader(..., num_workers=0)`. A worker refuses before accessing the engine; neither `fork` nor creating Engine in a worker initializer belongs to this dataset contract. Serialize all calls on one instance, including reads, getters, `compile()` and `close()` during `run()`. The GIL does not protect engine state; concurrent compilation or execution of separate engines has no general thread-safety guarantee.
 
-CPU/DLPack does not pin engine buffers or provide pinned host memory for CUDA. CUDA transfer is a separate operation. MPS rejects float64 before transfer; choose float32. The CPU guard test is not MPS hardware acceptance. The #448 Colab T4 demonstration uses CUDA, fp16 and GradScaler; it does not establish all-device support. DeviceWindowLoader, MPS acceptance and PyPI publication remain optional follow-up tasks outside the epic.
+CPU/DLPack does not pin engine buffers or provide pinned host memory for CUDA. CUDA transfer is a separate operation. MPS rejects float64 before transfer; choose float32. The CPU guard test is not MPS hardware acceptance. The #448 Colab T4 demonstration uses CUDA, fp16 and GradScaler; it does not establish all-device support. DeviceWindowLoader and MPS acceptance remain optional follow-up tasks.
 
 ## Embedded-plan limits
 

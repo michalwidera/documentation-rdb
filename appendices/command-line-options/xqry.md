@@ -23,8 +23,8 @@ Allowed options:
   -d [ --dir ]                   list of queries
   -v [ --vars ]                  list plan variables (VAR) with their current
                                  values
-  -H [ --horizon ]               show the time left to the time horizon of the plan
-                                 and the stream that sets it
+  -H [ --horizon ]               show the time left to the time horizon of the
+                                 plan and the stream that sets it
   -y [ --yaml ]                  yaml output format for --dir, --detail, --vars
                                  and --bus
   -j [ --jsonl ]                 versioned JSON Lines API output
@@ -34,14 +34,18 @@ Allowed options:
   -f [ --influxdb ]              influxDB output mode
   -p [ --gnuplot ] arg           x,y - gnuplot output mode
   -z [ --gnuplot-rtl ]           gnuplot output: newest samples on the right
+                                 (right-to-left scroll)
   -o [ --gnuplot-ohlc ]          gnuplot output: row = open, high, low, close,
                                  then the samples of that candle
   -e [ --config ] arg            config file (TOML); overrides search
   -h [ --help ]                  produce help message
   -c [ --needctrlc ]             force ctl+c for stop this tool
   -w [ --wait-server ]           poll until xretractor server is available
-  -x [ --server ] arg            target xretractor instance name
-  -b [ --bus ]                   list live xretractor instances and their streams
+                                 before executing command
+  -x [ --server ] arg            target xretractor instance name (default:
+                                 resolved from the bus)
+  -b [ --bus ]                   list live xretractor instances and their
+                                 streams
 ```
 
 ## Selecting an instance
@@ -204,7 +208,7 @@ Diagnostics and the exit code for this path are covered by the `it_select_loop_f
 | `-r` / `--raw` | Undecorated text, used by default. |
 | `-g` / `--graphite` | Graphite-compatible rows. |
 | `-f` / `--influxdb` | InfluxDB line protocol. |
-| `-p` / `--gnuplot x,y` | Data and commands for feeding gnuplot directly. |
+| `-p` / `--gnuplot x,y` or `x,ymin,ymax` | Data and commands for feeding gnuplot directly. `x` is the number of samples in the window. The Y axis spans 0 to `y`, or `ymin` to `ymax`. `x > 0` and `ymin < ymax` are required. |
 | `-z` / `--gnuplot-rtl` | A gnuplot modifier that puts the newest samples on the right. |
 | `-o` / `--gnuplot-ohlc` | A gnuplot modifier that draws a candlestick chart: the record is open, high, low, close, followed by that candle's samples. |
 

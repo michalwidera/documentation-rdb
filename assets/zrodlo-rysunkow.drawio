@@ -1196,7 +1196,7 @@
         <mxCell id="mprost-shm-ico" value="" style="sketch=0;pointerEvents=1;shadow=0;dashed=0;html=1;strokeColor=none;fillColor=#434445;aspect=fixed;labelPosition=center;verticalLabelPosition=bottom;verticalAlign=top;align=center;outlineConnect=0;shape=mxgraph.vvd.memory;" parent="mprost-shm" vertex="1">
           <mxGeometry x="12" y="2" width="56" height="22" as="geometry" />
         </mxCell>
-        <mxCell id="mprost-bus" value="&lt;b&gt;xrdbbus_v5&lt;/b&gt; - bus segment (instance registry)" style="swimlane;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;startSize=28;" parent="mprost-shm" vertex="1">
+        <mxCell id="mprost-bus" value="&lt;b&gt;xrdbbus_v7&lt;/b&gt; - bus segment (instance registry)" style="swimlane;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;startSize=28;" parent="mprost-shm" vertex="1">
           <mxGeometry x="10" y="32" width="630" height="72" as="geometry" />
         </mxCell>
         <mxCell id="mprost-slot-a" value="slot: &lt;b&gt;alpha&lt;/b&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;" parent="mprost-bus" vertex="1">
@@ -1215,48 +1215,39 @@
           <mxGeometry x="30" y="146" width="180" height="56" as="geometry" />
         </mxCell>
         <mxCell id="mprost-ipc-a-Q" value="Q" style="ellipse;whiteSpace=wrap;html=1;fillColor=#505050;strokeColor=none;fontColor=#FFFFFF;fontSize=11;fontStyle=1;" parent="mprost-ipc-a" vertex="1">
-          <mxGeometry x="28" y="26" width="22" height="22" as="geometry" />
+          <mxGeometry x="45" y="26" width="22" height="22" as="geometry" />
         </mxCell>
         <mxCell id="mprost-ipc-a-S" value="S" style="ellipse;whiteSpace=wrap;html=1;fillColor=#505050;strokeColor=none;fontColor=#FFFFFF;fontSize=11;fontStyle=1;" parent="mprost-ipc-a" vertex="1">
-          <mxGeometry x="62" y="26" width="22" height="22" as="geometry" />
-        </mxCell>
-        <mxCell id="mprost-ipc-a-M" value="M" style="ellipse;whiteSpace=wrap;html=1;fillColor=#505050;strokeColor=none;fontColor=#FFFFFF;fontSize=11;fontStyle=1;" parent="mprost-ipc-a" vertex="1">
-          <mxGeometry x="96" y="26" width="22" height="22" as="geometry" />
+          <mxGeometry x="79" y="26" width="22" height="22" as="geometry" />
         </mxCell>
         <mxCell id="mprost-ipc-a-R" value="R" style="ellipse;whiteSpace=wrap;html=1;fillColor=#505050;strokeColor=none;fontColor=#FFFFFF;fontSize=11;fontStyle=1;" parent="mprost-ipc-a" vertex="1">
-          <mxGeometry x="130" y="26" width="22" height="22" as="geometry" />
+          <mxGeometry x="113" y="26" width="22" height="22" as="geometry" />
         </mxCell>
         <mxCell id="mprost-ipc-b" value="&lt;b&gt;IPC objects of instance beta&lt;/b&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=10;verticalAlign=top;spacingTop=2;" parent="mprost-shm" vertex="1">
           <mxGeometry x="235" y="146" width="180" height="56" as="geometry" />
         </mxCell>
         <mxCell id="mprost-ipc-b-Q" value="Q" style="ellipse;whiteSpace=wrap;html=1;fillColor=#505050;strokeColor=none;fontColor=#FFFFFF;fontSize=11;fontStyle=1;" parent="mprost-ipc-b" vertex="1">
-          <mxGeometry x="28" y="26" width="22" height="22" as="geometry" />
+          <mxGeometry x="45" y="26" width="22" height="22" as="geometry" />
         </mxCell>
         <mxCell id="mprost-ipc-b-S" value="S" style="ellipse;whiteSpace=wrap;html=1;fillColor=#505050;strokeColor=none;fontColor=#FFFFFF;fontSize=11;fontStyle=1;" parent="mprost-ipc-b" vertex="1">
-          <mxGeometry x="62" y="26" width="22" height="22" as="geometry" />
-        </mxCell>
-        <mxCell id="mprost-ipc-b-M" value="M" style="ellipse;whiteSpace=wrap;html=1;fillColor=#505050;strokeColor=none;fontColor=#FFFFFF;fontSize=11;fontStyle=1;" parent="mprost-ipc-b" vertex="1">
-          <mxGeometry x="96" y="26" width="22" height="22" as="geometry" />
+          <mxGeometry x="79" y="26" width="22" height="22" as="geometry" />
         </mxCell>
         <mxCell id="mprost-ipc-b-R" value="R" style="ellipse;whiteSpace=wrap;html=1;fillColor=#505050;strokeColor=none;fontColor=#FFFFFF;fontSize=11;fontStyle=1;" parent="mprost-ipc-b" vertex="1">
-          <mxGeometry x="130" y="26" width="22" height="22" as="geometry" />
+          <mxGeometry x="113" y="26" width="22" height="22" as="geometry" />
         </mxCell>
         <mxCell id="mprost-ipc-c" value="&lt;b&gt;IPC objects of instance gamma&lt;/b&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=10;verticalAlign=top;spacingTop=2;" parent="mprost-shm" vertex="1">
           <mxGeometry x="440" y="146" width="180" height="56" as="geometry" />
         </mxCell>
         <mxCell id="mprost-ipc-c-Q" value="Q" style="ellipse;whiteSpace=wrap;html=1;fillColor=#505050;strokeColor=none;fontColor=#FFFFFF;fontSize=11;fontStyle=1;" parent="mprost-ipc-c" vertex="1">
-          <mxGeometry x="28" y="26" width="22" height="22" as="geometry" />
+          <mxGeometry x="45" y="26" width="22" height="22" as="geometry" />
         </mxCell>
         <mxCell id="mprost-ipc-c-S" value="S" style="ellipse;whiteSpace=wrap;html=1;fillColor=#505050;strokeColor=none;fontColor=#FFFFFF;fontSize=11;fontStyle=1;" parent="mprost-ipc-c" vertex="1">
-          <mxGeometry x="62" y="26" width="22" height="22" as="geometry" />
-        </mxCell>
-        <mxCell id="mprost-ipc-c-M" value="M" style="ellipse;whiteSpace=wrap;html=1;fillColor=#505050;strokeColor=none;fontColor=#FFFFFF;fontSize=11;fontStyle=1;" parent="mprost-ipc-c" vertex="1">
-          <mxGeometry x="96" y="26" width="22" height="22" as="geometry" />
+          <mxGeometry x="79" y="26" width="22" height="22" as="geometry" />
         </mxCell>
         <mxCell id="mprost-ipc-c-R" value="R" style="ellipse;whiteSpace=wrap;html=1;fillColor=#505050;strokeColor=none;fontColor=#FFFFFF;fontSize=11;fontStyle=1;" parent="mprost-ipc-c" vertex="1">
-          <mxGeometry x="130" y="26" width="22" height="22" as="geometry" />
+          <mxGeometry x="113" y="26" width="22" height="22" as="geometry" />
         </mxCell>
-        <mxCell id="mprost-ipc-legend" value="Q - command queue &#183; S - response segment &#183; M - map mutex &#183; R - client response queue; object names carry the instance suffix" style="text;html=1;whiteSpace=wrap;overflow=hidden;align=left;verticalAlign=middle;fontSize=10;fontStyle=2;" parent="mprost-shm" vertex="1">
+        <mxCell id="mprost-ipc-legend" value="Q - command queue &#183; S - response segment &#183; R - client response queue; object names carry the instance suffix" style="text;html=1;whiteSpace=wrap;overflow=hidden;align=left;verticalAlign=middle;fontSize=10;fontStyle=2;" parent="mprost-shm" vertex="1">
           <mxGeometry x="10" y="110" width="630" height="30" as="geometry" />
         </mxCell>
         <mxCell id="mprost-ia" value="instance: &lt;b&gt;alpha&lt;/b&gt;" style="swimlane;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;startSize=26;" parent="mprost-1" vertex="1">

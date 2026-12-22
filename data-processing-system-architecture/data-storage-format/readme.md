@@ -16,7 +16,7 @@ The `TYPE` field in the descriptor (or the `STORAGE` directive in RQL) selects t
 | `DIRECT`              | `groupFile<posixBinaryFile>`           | Direct writes without shadow, with retention                |
 | `POSIX`               | `posixBinaryFile`                      | Raw POSIX write, no shadow                                   |
 | `POSIXSHD`            | `posixBinaryFileWithShadow`            | POSIX with a shadow file                                     |
-| `MEMORY`              | `memoryFile`                           | RAM-only storage (ephemerides)                               |
+| `MEMORY`              | `memoryFile`                           | RAM-only storage (`SELECT` results and substrates)           |
 | `GENERIC`             | `genericBinaryFile`                    | Generic binary accessor                                      |
 | `BINFILE`             | `binaryDeviceRO`                       | Regular binary input-data file, `DECLARE ... BINFILE` (read-only) |
 | `DEVICE`              | `binaryDeviceRO`                       | Character device or FIFO, `DECLARE ... DEVICE` (read-only)   |

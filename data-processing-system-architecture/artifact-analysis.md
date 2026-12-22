@@ -16,27 +16,28 @@ A query-processing run invoked this way will finish after 10 processing cycles. 
 
 ```
 $ ls -al
-total 32
-drwxr-xr-x  2 michal michal 4096 Oct  4 18:01 .
-drwxr-xr-x 10 michal michal 4096 Oct  4 17:59 ..
--rw-r--r--  1 michal michal   51 Oct  4 18:01 core0.desc
--rw-r--r--  1 michal michal   43 Oct  4 18:01 core1.desc
--rw-r--r--  1 michal michal   27 Oct  4 17:59 datafile1.txt
--rw-r--r--  1 michal michal  180 Oct  4 18:00 query.rql
--rw-r--r--  1 michal michal   72 Oct  4 18:01 str1
--rw-r--r--  1 michal michal   34 Oct  4 18:01 str1.desc
+total 36
+drwxr-xr-x 2 michal michal 4096 Dec 22 21:44 .
+drwxr-xr-x 6 michal michal 4096 Dec 22 21:44 ..
+-rw-r--r-- 1 michal michal   51 Dec 22 21:44 core0.desc
+-rw-r--r-- 1 michal michal   43 Dec 22 21:44 core1.desc
+-rw-r--r-- 1 michal michal   27 Dec 22 21:44 datafile1.txt
+-rw-r--r-- 1 michal michal  185 Dec 22 21:44 query.rql
+-rw-r--r-- 1 michal michal   64 Dec 22 21:44 str1
+-rw-r--r-- 1 michal michal   34 Dec 22 21:44 str1.desc
+-rw-r--r-- 1 michal michal   26 Dec 22 21:44 str1.meta
+-rw-r--r-- 1 michal michal    0 Dec 22 21:44 str1.shadow
 ```
 
-As you can see, three .desc files were created, plus one file containing artifacts. If we look inside the str1 file, we'll see fairly modest content:
+As you can see, three `.desc` files were created, along with the `str1` artifact file, its `str1.meta` index, and an empty shadow file, `str1.shadow`. The artifact takes 64 bytes, that is, 8 records of 8 bytes each. There are fewer than 10 because `-m` counts loop iterations, not records: the zero step takes the first iteration, and `tail=1`, visible in the plan in Fig. 29, delays the result by one more slot. If we look inside the str1 file, we'll see fairly modest content:
 
 ```
 $ hexdump str1
-0000000 0014 0000 0015 0000 0015 0000 0016 0000
-0000010 0016 0000 0017 0000 0017 0000 0018 0000
-0000020 0018 0000 0019 0000 0019 0000 001a 0000
+0000000 0014 0000 0019 0000 0015 0000 001a 0000
+0000010 0016 0000 0016 0000 0017 0000 0017 0000
+0000020 0018 0000 001f 0000 0019 0000 0020 0000
 0000030 001a 0000 001b 0000 001b 0000 001c 0000
-0000040 001c 0000 001d 0000
-0000048
+0000040
 ```
 
 Alongside the artifact file, metadata files are also created. Their content describes the structure of the file.
@@ -88,7 +89,7 @@ ok
         INTEGER str1_1
 }
 .list 1
-{ str1_0:20 str1_1:21 }
+{ str1_0:20 str1_1:25 }
 .quit
 ```
 
@@ -102,15 +103,15 @@ A very useful feature of this tool is the `list` and `rlist` functions - listing
 
 ```
 .list 4
-{ str1_0:20 str1_1:21 }
-{ str1_0:21 str1_1:22 }
-{ str1_0:22 str1_1:23 }
-{ str1_0:23 str1_1:24 }
+{ str1_0:20 str1_1:25 }
+{ str1_0:21 str1_1:26 }
+{ str1_0:22 str1_1:22 }
+{ str1_0:23 str1_1:23 }
 .rlist 4
-{ str1_0:28 str1_1:29 }
 { str1_0:27 str1_1:28 }
 { str1_0:26 str1_1:27 }
-{ str1_0:25 str1_1:26 }
+{ str1_0:25 str1_1:32 }
+{ str1_0:24 str1_1:31 }
 ```
 
 I encourage you to experiment and browse the source of this tool. It's one of the less complicated, yet very useful, parts of RetractorDB.
@@ -123,7 +124,10 @@ Every artifact has an associated `.meta` index file, described in detail in the 
 .open str1
 ok
 .meta
-record 0: count=9 gap=false nullBitset=00
+meta: str1.meta
+interval: 1/1  total records: 8
+[0] [str1_0:ok str1_1:ok] runs:8
+1 segment(s)
 ```
 
-The `gap=false` entry means there is no gap in the data; `nullBitset` shows which fields contain null values (one bit per field). Data with no gaps at all forms a single entry `count=N`, where N is the total number of records.
+Each line with a number in brackets is one index segment. A data segment shows `ok` or `null` for every field, and `runs` is the number of consecutive records with the same pattern. A transmission gap appears as `gap (duration:N)`. Data with no gaps or nulls forms a single segment whose `runs` equals the total number of records. The value `interval: 1/1` is not the stream interval: the `.meta` file does not store it, so `xtrdb` prints a default.

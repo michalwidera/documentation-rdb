@@ -19,7 +19,7 @@ A single comparison has two scalar operands. Chains such as `0 < measurements[0]
 RULE in_range ON measurements WHEN 0 < measurements[0] AND measurements[0] < 10 DO DUMP -1 TO 0
 ```
 
-Comparison chains have been rejected since fix #555. The earlier parser accepted them and used a comparison's result as an operand of another comparison; this did not check the intended range.
+**Backward compatibility:** releases before 0.1.12 accepted chains and used a comparison's result as an operand of the next comparison, so they did not check the range. Rewrite such a condition in an old plan as two comparisons.
 
 ## Logical connectives
 
@@ -31,7 +31,7 @@ Comparison chains have been rejected since fix #555. The earlier parser accepted
 
 Precedence in `WHEN`, from highest to lowest, is arithmetic, comparison, `NOT`, `AND`, `OR`. `NOT measurements[0] < 0` negates the entire comparison `measurements[0] < 0`; for a non-NULL value, the condition is true when the field is non-negative. In `NOT measurements[0] < 0 AND measurements[0] > 5`, negation applies to the first comparison, and `AND` joins the two conditions. `AND` binds more strongly than `OR`.
 
-Since fix #555, `NOT` belongs exclusively to the `WHEN` condition. It cannot be used as a field operator in `SELECT` or inside arithmetic, for example `measurements[0] + NOT measurements[0]`. Previously, `NOT measurements[0] < 0` negated the field alone and then compared the result with zero, so the condition was never true.
+`NOT` belongs exclusively to the `WHEN` condition. It cannot be used as a field operator in `SELECT` or inside arithmetic, for example `measurements[0] + NOT measurements[0]`. **Backward compatibility:** in releases before 0.1.12, `NOT measurements[0] < 0` negated the field alone and then compared the result with zero, so the condition was never true.
 
 The grammar does not support parentheses around logical conditions or comparisons. Parentheses may group arithmetic expressions on either side of a comparison, for example `(measurements[0]+1) < 10`. Write compound conditions according to the precedence above.
 

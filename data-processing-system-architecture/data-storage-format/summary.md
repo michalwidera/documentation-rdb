@@ -4,7 +4,7 @@ This chapter draws together the conclusions from every part of the data-storage-
 
 ## The file set and accessor types
 
-Every artifact or substrate consists of up to five files - the binary data file, the `.desc` descriptor, the `.meta` index, the `.shadow` data shadow, and the `.meta.shadow` index shadow. The last two form a pair: the data shadow preserves the originally recorded content, and the index shadow preserves the null patterns that go with it, so correcting a record does not desynchronize data from metadata. The `TYPE` field in the descriptor selects the `FileInterface` implementation: `DEFAULT` (data + shadow + retention), `MEMORY` (RAM only, ephemerides), `BINFILE` / `TEXTSOURCE` / `DEVICE` (read-only external sources), and intermediate variants. The accessor is chosen once, when `storage` is initialized - the RQL query logic knows nothing about storage details.
+Every artifact or substrate consists of up to five files - the binary data file, the `.desc` descriptor, the `.meta` index, the `.shadow` data shadow, and the `.meta.shadow` index shadow. The last two form a pair: the data shadow preserves the originally recorded content, and the index shadow preserves the null patterns that go with it, so correcting a record does not desynchronize data from metadata. The `TYPE` field in the descriptor selects the `FileInterface` implementation: `DEFAULT` (data + shadow + retention), `MEMORY` (RAM only; `SELECT` results and substrates), `BINFILE` / `TEXTSOURCE` / `DEVICE` (read-only external sources), and intermediate variants. The accessor is chosen once, when `storage` is initialized - the RQL query logic knows nothing about storage details.
 
 ## Artifact files
 
@@ -20,7 +20,7 @@ Every artifact or substrate consists of up to five files - the binary data file,
 
 ## The rotation mechanism
 
-The `ROTATION 'rdb_counter'` directive turns on session-history preservation mode. `PersistentCounter` stores a monotonically increasing session number `N`. Rotation is a process spread out over time: at the **start** of session N, `detectStartupState()` detects an inconsistency (data file empty, `.meta` non-empty) and renames `.meta` to `.meta.oldN`; at session **shutdown**, the `posixBinaryFile` destructor renames the data file to `.oldN` and the shadow file to `.shadow.oldN`. As a consequence of this ordering there is an offset of 1: `.meta.oldN` contains the metadata for session `N−1`, while `.oldN` contains the data for session `N`. Without the `ROTATION` directive, artifact files are deleted on every startup.
+The `ROTATION 'rdb_counter'` directive turns on session-history preservation mode. `PersistentCounter` stores a monotonically increasing session number `N` and reserves the next one at startup. Archiving happens at session **shutdown**: the `storage` destructor renames the `.meta` index and its shadow, and then the accessor's destructor renames the data file and its shadow. All files of session `N` receive the same `.oldN` suffix. At **startup**, `detectStartupState()` archives nothing; it only resets an orphaned index left next to an empty data file. See [File Rotation Mechanism](rotation.md) for details. Without the `ROTATION` directive, artifact files are deleted on every startup.
 
 ## The inspection tool `xtrdb -s`
 
@@ -38,4 +38,4 @@ The command `xtrdb -s <path>` is the only tool for inspecting storage state with
 | Correction of historical data | destructive | non-destructive - `.shadow` |
 | Restoring the original after a correction | impossible | yes - delete `.shadow` |
 | Multiple storage strategies | none | yes - the `TYPE` field in the descriptor |
-| Cost for gap-free, null-free data | - | minimal: `.meta` ≈ a 17 B header + 1 RLE entry |
+| Cost for gap-free, null-free data | - | minimal: `.meta` takes 26 B - an 8 B header and one RLE entry (18 B for up to 8 fields) |
