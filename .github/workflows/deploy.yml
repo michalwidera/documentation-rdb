@@ -44,14 +44,18 @@ jobs:
 
       - name: Install Pandoc and LaTeX
         if: "!contains(github.event.head_commit.message, '[skippdf]')"
+        timeout-minutes: 10
         run: |
           # The runner image lists packages.microsoft.com, which this job does not use; a 403 from it
           # once failed apt-get update (run 50773786661), so drop that source before updating.
           { grep -rl packages.microsoft.com /etc/apt/sources.list.d || true; } | xargs -r sudo rm -f
+          # The Azure mirror stalled on the JRE download (run 51145366446): use the main archive.
+          # The JRE is only recommended by texlive-latex-extra and unused here (trailing "-" skips it).
+          sudo sed -i 's#//azure\.archive\.#//archive.#' /etc/apt/apt-mirrors.txt || true
           sudo apt-get update -q
           sudo apt-get install -y -q pandoc \
             texlive-xetex texlive-latex-extra \
-            fonts-dejavu librsvg2-bin imagemagick
+            fonts-dejavu librsvg2-bin imagemagick default-jre-
 
       - name: Install mermaid-cli
         if: "!contains(github.event.head_commit.message, '[skippdf]')"
