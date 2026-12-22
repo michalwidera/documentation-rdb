@@ -184,6 +184,26 @@ In this mode, options for creating diagrams and diagnostic dumps, described in m
 
 ---
 
+## Command-line argument refusals
+
+These refusals occur before processing starts: they change neither storage files nor running instances. Messages marked "stdout" go to standard output, the others to `stderr`. Code values are those of Linux.
+
+| Message | Code | Cause and correction |
+| --- | --- | --- |
+| `fatal error: --realtime and --no-clock are mutually exclusive` (stdout) | `EPERM` (`1`) | Real-time mode needs the clock, and `--no-clock` turns it off. Choose one option. |
+| `--autoname and --name are mutually exclusive` | `EINVAL` (`22`) | A name is either given or generated. Remove one of the options. |
+| `invalid instance name '...': expected [a-z][a-z0-9_-]{0,31}` | `EINVAL` (`22`) | A `--name` value must start with a lowercase letter and have at most 32 characters: lowercase letters, digits, `_`, and `-`. |
+| `invalid RDB_NAMESPACE value '...': expected [a-z][a-z0-9_-]{0,31}` | `EINVAL` (`22`) | The environment variable follows the same rules as a name. Correct it or unset it; `xqry` refuses it in the same way. |
+| `fatal error: no input file` (stdout) | `EPERM` (`1`) | `-c` received no query file. Without `-c`, such a start is valid and gives an idle instance. |
+| `fatal error: file ... does not exist.` (stdout) | `EPERM` (`1`) | The given query file does not exist. A relative path depends on the process working directory. |
+| `fatal error: no queries to process` (stdout) | `EPERM` (`1`) | The file given with `-c` contains no statement. |
+| `Conflicting parameters.` and `Tags are referencing fields - when you set tags, leave field in dots` | `EINVAL` (`22`) | `--tags` requires `--fields`. Add `-f`. |
+| `fatal error: --horizon cannot be combined with -d, -m or -w` | `EPERM` (`1`) | The horizon report cannot be combined with DOT, CSV, or diagram output. Run the program separately. |
+| `Diagram grid type not specified.`, `Diagram grid type is invalid.`, `Diagram cycle count is invalid.` | `EINVAL` (`22`) | The `--diagram` argument has the form `type[:cycle_count]`: type `0` or `1` and a positive cycle count. |
+| `unrecognised option '...'`, `the required argument for option '...' is missing` | `EINTR` (`4`) | Unknown option or missing option value. The set of options depends on the mode: compare `xretractor -h` and `xretractor -h -c`. |
+
+---
+
 ## Configuration file (TOML)
 
 The `--config` option (short form `-g`) points at a configuration file, including in `-c` mode; without it the program searches the locations below in layered fashion, in the order given, each later layer overriding keys from the previous one:
@@ -206,7 +226,7 @@ The absence of discovered files is a **valid state** - the program starts with d
 | `timing.horizon` | `"stop"` | At the horizon, `"stop"` ends the process with an error and `"restart"` starts a new plan epoch. Other values restore `"stop"` with a warning. See [Timeline horizon](../../query-execution/query-tree-traversal-algorithm.md#timeline-horizon). |
 | `timing.server_startup_wait_s` | `30` | Maximum time `xqry --wait-server` waits for server readiness. |
 | `timing.server_startup_poll_ms` | `100` | Polling interval while waiting for the server to start. |
-| `timing.query_no_data_timeout_ms` | `10000` | No-data timeout after which the `xqry` client considers the server dead. |
+| `timing.query_no_data_timeout_ms` | `10000` | Time without a new record after which `xqry --select` stops receiving. The client then queries the server and distinguishes an unresponsive server, a dropped client, and a silent stream (→ [xqry exit codes](xqry.md#exit-codes)). It does not apply to `--jsonl`, which has its own `--idle-timeout` limit. |
 | `scheduling.rt_priority` | `50` | `SCHED_FIFO` priority in `--realtime` mode; allowed range 1–99. |
 | `paths.lock_dir` | _(system temp directory)_ | Directory for instance lock files. For systemd services, `/var/run/retractor` or `$XDG_RUNTIME_DIR` is recommended. A nonempty path must be absolute in every loaded layer; a relative path stops startup with an ERROR diagnostic naming the file and cause, including in Release. An empty value keeps the default temporary directory. It does not change the fixed `/tmp` directory for IPC identity locks. |
 | `embedded.lenient_lock_dirs` | _(none)_ | Read only by the embedded engine ([Python API](../python-jupyter-api.md)), and only from an explicitly given configuration file. A list of absolute paths to lock directories where only a held lock refuses access; other directories are checked strictly. Without the key, only the system temporary directory is lenient. An invalid entry gives `ConfigError`. `xretractor`, `xqry`, and `xtrdb` do not use this key. |
@@ -259,7 +279,7 @@ xqry --server service --reset plan.rql
 
 The server parses and compiles the complete contents, checks retained `.desc` files, storage compatibility under `ROTATION`, and resource collisions, reserves the new set, and then switches plans at a slot boundary. A malformed, empty, or incompatible descriptor causes a refusal with a reason; the old plan and the service startup file remain unchanged. An empty reset file returns the server to idle. On a service instance, the server also attempts to write accepted contents to the service's startup file. A failed write is logged and does not stop the new plan, but a restart may restore the previous contents. The reset's `OK` response does not guarantee plan durability.
 
-The alternative `xretractor new-plan.rql` path detects a running systemd unit and validates the set, stores, descriptors, and rotation counter **before** atomically overwriting its startup file and requesting a restart. A plan refusal returns `EPROTO` (`71` on Linux), while an environment refusal returns `EIO` (`5`); the message includes `nothing was changed`. The running service keeps its plan and is not restarted. Explicitly selecting another identity with `--name` or `--autoname` starts a separate instance instead.
+The alternative `xretractor new-plan.rql` path detects a running systemd unit and validates the set, stores, descriptors, and rotation counter **before** atomically overwriting its startup file and requesting a restart. A plan refusal returns `EPROTO` (`71` on Linux), while an environment refusal returns `EIO` (`5`); the message includes `nothing was changed`. The running service keeps its plan and is not restarted. The outcome differs when the write succeeds and only the restart fails: the startup file already contains the new plan. [Delivering a plan to a running service](../../query-execution/runtime-errors.md#delivering-a-plan-to-a-running-service) describes the messages and next steps. Explicitly selecting another identity with `--name` or `--autoname` starts a separate instance instead.
 
 Startup, plan delivery, reset, and ad hoc import share storage checks before changing the plan. They check the `STORAGE` directory (which must exist even for a plan using only `MEMORY`), retained profiles and descriptors, source existence, kinds and read permissions, and whether output data files and applicable `.shadow` files can be opened. The open check creates no new files. A bad `.desc` produces a diagnostic naming its path; a syntax error also identifies the line and column. `DECLARE` source descriptors are always checked; on startup and reset, output and substrate descriptors are checked when `ROTATION` preserves their files. Ad hoc import checks new streams' descriptors even without rotation and for `MEMORY`, because it does not delete them first.
 

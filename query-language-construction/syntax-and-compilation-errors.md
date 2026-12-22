@@ -158,6 +158,26 @@ SELECT * STREAM first FROM sensor@(1,32)
 SELECT * STREAM result FROM first@(1,32)
 ```
 
+`has an interval ratio too extreme to resolve its logical origin (origin search passed ... steps looking for ...)` concerns an operator whose inputs differ in interval by many orders of magnitude while the slower one starts later, for example after a shift. The compiler searches for the first record for which both inputs exist and gives up after `16777216` steps. Bring the intervals closer together, for example by first reducing the rate of the fast source:
+
+**Incorrect (complete plan):**
+
+```rql
+DECLARE x INTEGER STREAM slow, 1 TEXTFILE 'slow.txt'
+DECLARE y INTEGER STREAM fast, 1/40000000 TEXTFILE 'fast.txt'
+SELECT * STREAM shifted FROM slow>1
+SELECT * STREAM result FROM fast+shifted
+```
+
+**Correct (complete plan):**
+
+```rql
+DECLARE x INTEGER STREAM slow, 1 TEXTFILE 'slow.txt'
+DECLARE y INTEGER STREAM fast, 1/1000 TEXTFILE 'fast.txt'
+SELECT * STREAM shifted FROM slow>1
+SELECT * STREAM result FROM fast+shifted
+```
+
 **Tests and requirements:** [Numbers, Intervals, and Limits](../appendices/integration-tests.md#rql-tests-numbers).
 
 ## Stream Names, Fields, and Dependencies
@@ -328,8 +348,9 @@ The aggregate `MIN/MAX/AVG/SUMC(expression:N)` reads the history of one stream. 
 | --- | --- | --- |
 | `reads no field` | `SELECT AVG(1:3) STREAM result FROM src` | `SELECT AVG(src[0]:3) STREAM result FROM src` |
 | `window aggregates are arithmetic` | `SELECT AVG(label:3) STREAM result FROM words` | `SELECT AVG(to_double(src[0]):3) STREAM result FROM src` |
+| `there is no stream or field` | `SELECT AVG(missing[0]:3) STREAM result FROM src` | `SELECT AVG(src[0]:3) STREAM result FROM src` |
 
-The second correction selects a numeric source. If numeric data arrives as text, first create a separate stream that performs the conversion, then aggregate its result.
+The beginning of the second diagnostic gives the cause: `aggregates a window over STRING field '...' of '...'` means a text field, and `aggregates a window over a text expression` means a string written in the argument. The correction selects a numeric source. If numeric data arrives as text, first create a separate stream that performs the conversion, then aggregate its result.
 
 ### Window Over a Compound FROM
 
@@ -346,6 +367,13 @@ SELECT AVG(src[0]:3) STREAM result FROM src+aux
 ```rql
 SELECT * STREAM joined FROM src+aux
 SELECT AVG(joined[0]:3) STREAM result FROM joined
+```
+
+The same approach removes the refusal `aggregates a window over an expression mixing streams '...' and '...'; a window reads the history of ONE stream`. It appears when `FROM` names one stream but the window argument reads two, for example `AVG(src[0]+aux[0]:3)`. After the join, both fields belong to one record:
+
+```rql
+SELECT * STREAM joined FROM src+aux
+SELECT AVG(joined[0]+joined[2]:3) STREAM result FROM joined
 ```
 
 ### Nested Windows

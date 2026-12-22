@@ -133,7 +133,7 @@ Examples:
 | `append`  | Append the current payload as a new record at the end of the file.    |
 | `purge`   | Delete all records from the file (truncate the file to 0 records). |
 
-An index outside the range of a result store, including an empty store, is rejected before reading: `read` and `rread` print `record out of range - read command`, leaving the payload and its previous state unchanged. `list` and `rlist` print `record out of range - list command` and move on to the next index. If the range check allows the request but the read itself reports a missing record or an error, the payload state changes to `error`; `list` and `rlist` then print `fetch error`. For declared sources, `read` and `rread` skip the initial range check and use the source's read result. The state can be checked with `status`.
+An index outside the range of a result store, including an empty store, is rejected before reading: `read` and `rread` print `record out of range - read command`, leaving the payload and its previous state unchanged. `list` and `rlist` print `record out of range - list command` and move on to the next index. If the range check allows the request but the read itself reports a missing record or an error, the payload state changes to `error`; `list` and `rlist` then print `fetch error`. Declared sources (`BINFILE`, `TEXTFILE`, `DEVICE`) are read only sequentially: each `rread 0` fetches the next record, while `read` and `list` refuse to read a given position and set the state to `error`. The state can be checked with `status`.
 
 A successful `write N` or `append` sets the payload state to `stored`. Attempting `append` on a declared `BINFILE`, `TEXTFILE`, or `DEVICE` source that supports only reading sets the state to `error`: the source data and record count remain unchanged, and `xtrdb` continues accepting commands. The payload state reported by `status` is separate from the process exit code; this refusal does not require an error exit.
 
@@ -192,6 +192,45 @@ The write-state and read-only append-refusal contract is covered by the `it_xtrd
 | `echo text`         | Print text to the terminal (useful in scripts).                                        |
 | `system command`   | Invoke a shell command.                                                               |
 | `#` or `rem`        | A comment line (ignored). `#` doesn't even print a prompt.                           |
+
+---
+
+## Messages and exit codes
+
+The exit code only tells you whether the session started. Values are those of Linux.
+
+| Message | Code | Cause and action |
+| --- | --- | --- |
+| `xretractor is running (...) - stop it before using xtrdb.` | `1` | An engine instance is running. Stop it or wait for it to finish; the parentheses give the lock file or the PID and name. |
+| `cannot verify whether xretractor is running (lock ...: ...) - refusing to use xtrdb.` | `1` | The lock file cannot be checked, for example for lack of read permission. Run the tool from an account that can access it. |
+| `ERROR: ...`, `Configuration error: ...` | `1` | A damaged TOML file or an invalid `storage.ref_dirs` entry. |
+| `unrecognised option '...'` | `EINTR` (`4`) | Unknown command-line option. |
+| `Descriptor not found: ...`, `Descriptor does not parse: ...` | `0` | `--storagemap` did not find the `.desc` file or cannot read it. |
+
+Once the session has started, a command error neither ends the program nor changes the exit code, which stays `0`. A script must therefore check the output text and the result of `status`. Messages go to stdout, except `field not found`, which goes to `stderr`.
+
+| Command message | Cause | What to do |
+| --- | --- | --- |
+| `unconnected` | The command needs an open store and none is open. | Run `open`. In a script, look for an earlier `open: ...` refusal, because every later command then answers this way. |
+| `?` | Unknown command. It also appears when a schema was given for a store that already has a `.desc`, or when `set` or `setpos` did not accept the value: the unread words are then treated as commands. | Check the spelling; for an existing store, use `open name` alone. |
+| `unrecognized or missing file:...` | The file name is missing after `open`. | Give the name before the schema brace. |
+| `open: no descriptor file for '...' and no schema - use: open ... { <schema> }` | There is no `.desc` file and no schema was given. | Check the name and the `storage` directory. For a DUMP file, give the schema in braces. |
+| `open: schema for '...' is not closed with '}'` | Input ended before the end of the schema. | Add `}` separated by a space. |
+| `invalid schema:...` | The schema contains an error; the preceding `Syntax error @Descriptor` message shows where. | Correct the field type or name, for example `INTEGER a`. |
+| `open: descriptor parse failed in '...': ...`, `open: storage: empty descriptor file: ...` | The `.desc` file is damaged, empty, or contains no fields. | Restore it from a copy. A schema in braces does not replace an existing `.desc`. |
+| `open: storage: unsupported storage type '...' - expected one of ...` | The name given in `policy` or in the `TYPE` field is not a known profile. | Use one of the names listed in the message. |
+| `open: cannot open output file '...': ...` | A result store is opened for writing even if you only want to view it. `Permission denied` means no write permission, and `Too many levels of symbolic links` means a symbolic link in place of the data file. | Work on a copy of the files that you can write to. Replace the link with a regular file. |
+| `open: Bitset size ... exceeds remaining buffer (... bytes) in ...` | The `.meta` file contains a damaged entry. | Restore `.meta` from a copy. Do not delete it: `open` would create an empty index, and the information about `NULL` values and gaps would be lost. |
+| `meta file not found: ...` | The store has no `.meta` file. For a declared source this is the correct state. | For a result store, check the `storage` directory and whether all files were copied. |
+| `warning: unexpected meta payload alignment`, `truncated entry at index: ...` | `metaraw` found an incomplete entry at the end of the `.meta` file, usually after an interrupted write. | Earlier entries are valid and still used. Compare the record counts shown by `meta` and `size`. |
+| `field not found` | `setpos` does not support this field's type, such as `FLOAT`, `UINT`, or `RATIONAL`. The field exists, but the value was not stored even though `status` shows `changed`. | Use `set name value`. |
+| `record out of range - read command`, `record out of range - list command`, `record out of range - Check append command.` | The index exceeds the number of records. | Check `size`. A new record is added by `append`, not `write`. |
+| `read: storage::read: cannot read directly from a declared (DEVICE/TEXTSOURCE) storage` | A declared source cannot be read at a given position. | Repeat `rread 0`. |
+| `read: ... (result=34: Numerical result out of range)` | The `MEMORY` ring no longer holds this record. The same applies to `write: ...`. | Choose a newer index or a larger `RETMEMORY` in the schema. |
+| `append: read-only storage`, `purge: ... (result=95: Operation not supported)` | A declared source is read-only. | Change the data at the producer or work on a separate store. |
+| `system command error: ...` | The shell command failed. The number is the status of the `system(3)` function: exit code `1` is shown as `256`. | Run the command directly in a shell. |
+
+> **⚠️ Warning** `set` does not report every mistake in the terminal. The name of a nonexistent field goes only to the log, and text given for a numeric field ends the session without a message and with code `0`, so the rest of the script is not executed. `setpos` and `getpos` do not check whether the index is within the schema. Check field names, types, and order first with `desc`.
 
 ---
 

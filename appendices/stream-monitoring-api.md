@@ -56,7 +56,7 @@ The schema's `count` field is the scalar cardinality. Numeric arrays preserve ev
 
 Messages carry neither a source timestamp nor a durable sequence number. Floating-point precision is limited by the existing textual IPC serialization, and the complete INFO wrapper must fit the server queue's 1024-byte limit.
 
-`--idle-timeout N` ends JSONL after N milliseconds without a record; zero disables the limit. This is independent of the per-read timeout exposed by the libraries.
+`--idle-timeout N` ends JSONL after N milliseconds without a record; zero disables the limit and, with it, the detection of a [dropped client](#limits-and-error-handling). This is independent of the per-read timeout exposed by the libraries.
 
 ## Python
 
@@ -154,11 +154,13 @@ Moving a `Subscription` transfers its process, schema, and end reason; move assi
 
 ## Limits and error handling
 
-Library buffers are bounded: by default, 1024 pending events, 1 MiB per JSONL line, and 64 KiB of retained stderr. An application-buffer overflow produces `buffer_overflow` and closes the subscription without silently dropping records. A server-side queue overflow is a limitation of the existing IPC and may surface only as an idle timeout.
+Library buffers are bounded: by default, 1024 pending events, 1 MiB per JSONL line, and 64 KiB of retained stderr. An application-buffer overflow produces `buffer_overflow` and closes the subscription without silently dropping records.
+
+The server-side queue is a separate limit. When `xqry` does not keep up and the queue fills, the server removes the subscription. With a positive idle limit (`--idle-timeout`, `idle_timeout` in Python, `idleTimeout` in C++), `xqry` checks the cause of the silence once the limit expires: a drop is reported as `client_dropped`, and every other case, including an unresponsive server, as `idle_timeout`. Without the limit, which is the default in both libraries, a drop is not detected: the subscription stays open but receives no records. After `client_dropped`, open a new subscription; missed records are not replayed.
 
 Closing is idempotent: the library sends SIGTERM to its own `xqry`, waits for up to one second, then uses SIGKILL if necessary and reaps the process. Closing a client closes all of its subscriptions; it never sends `xqry --kill` to the server.
 
-Error codes include `read_timeout`, `idle_timeout`, `buffer_overflow`, `stream_not_found`, `no_active_plan`, `server_stopping`, `server_no_response`, `client_queue_missing`, `disconnected`, `communication_error`, `protocol_error`, `spawn_error`, `process_exit`, `process_timeout`, and `closed`.
+Error codes include `read_timeout`, `idle_timeout`, `client_dropped`, `buffer_overflow`, `stream_not_found`, `no_active_plan`, `server_stopping`, `server_no_response`, `client_queue_missing`, `disconnected`, `communication_error`, `protocol_error`, `spawn_error`, `process_exit`, `process_timeout`, and `closed`.
 
 ## Building and testing
 

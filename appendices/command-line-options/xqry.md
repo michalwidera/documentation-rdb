@@ -265,7 +265,7 @@ xqry --server laboratory --jsonl --detail temperature
 xqry --server laboratory --jsonl --select temperature --elimitqry 10
 ```
 
-Each stdout line is a complete JSON object with `version: 1` and an `event` field. Supported events are `pong`, `streams`, `schema`, `record`, `end`, and `error`. Diagnostics go to `stderr`. `--idle-timeout N` specifies in milliseconds how long a subscription may wait without a record; zero disables the limit.
+Each stdout line is a complete JSON object with `version: 1` and an `event` field. Supported events are `pong`, `streams`, `schema`, `record`, `end`, and `error`. Diagnostics go to `stderr`. `--idle-timeout N` specifies in milliseconds how long a subscription may wait without a record; zero disables the limit. Without a limit, the client does not detect that the server dropped it or died abruptly, and keeps waiting.
 
 Mutating commands, `--bus`, YAML, other output formats, `--null`, and `--wait-server` cannot be combined with JSONL. The complete contract and ready-made Python and C++ clients are described in [Stream Monitoring API](../stream-monitoring-api.md).
 
@@ -285,6 +285,45 @@ Typical test pattern:
 xretractor query.rql --name test --llimitqry 100 --noanykey --xqrywait &
 xqry --server test --wait-server --select stream --elimitqry 10
 ```
+
+## Exit codes
+
+A script should distinguish causes by exit code and read the details from `stderr`. The values are those of Linux; the same error name can have a different number on another system.
+
+| Code | Value | When it occurs |
+| --- | --- | --- |
+| - | `0` | The command completed. This includes `--bus` with no instance and `--dir`, `--vars`, and `--horizon` for an instance without a plan. |
+| `EPERM` | `1` | No command was given (`no argument.`). In `--jsonl` mode, every `error` event ends with this code. |
+| `ENOENT` | `2` | Unknown stream, an instance without a plan for `--select` or `--detail`, an `--adhoc` refusal, or a missing `--reset` file (`cannot open plan file: ...`). |
+| `EINTR` | `4` | Client-side failure: an unknown option or a rejected IPC object (`Std: ...`), invalid configuration, or a receive/render exception. |
+| `ECHILD` | `10` | No server with that name (`IPC: No such file or directory`), or it did not appear within the `--wait-server` time (`server not available after ... seconds`). |
+| `EINVAL` | `22` | Argument refusal, ambiguous instance selection, or an invalid `RDB_NAMESPACE`. |
+| `ENOMSG` | `42` | `no data in stream`: the subscription ended without a single record. |
+| `ENOSR` | `63` | `server did not create the client response queue`: the server refused the subscription or did not create the queue. |
+| `EPROTO` | `71` | A `--reset` refusal (`plan reload refused at ...`) or no valid response to `--hello`. |
+| `ECONNABORTED` | `103` | `server dropped this client: it did not keep up with the stream`: the server is running but dropped a receiver that was too slow. |
+| `ETIMEDOUT` | `110` | The server did not respond in time, or it is running but the stream went silent. The message gives the cause. |
+| `ECANCELED` | `125` | `server is shutting down`: the command coincided with instance shutdown. |
+
+The three causes of silence (no server, a dropped client, and a silent stream) are distinguished only after the client has received at least one record. If it received none, the result is `ENOMSG`. Code `0` after `--kill` does not confirm shutdown: when the response does not arrive in time, only `server not found` appears on `stderr`. [Runtime errors](../../query-execution/runtime-errors.md#xqry-client-errors-and-jsonl-events) lists the causes and corrective actions for each verdict.
+
+### Argument refusals
+
+The client checks its arguments before sending anything to the server. All refusals below exit with `EINVAL` (`22`). Messages marked "stdout" go to standard output, the others to `stderr`.
+
+| Message | Correction |
+| --- | --- |
+| `Only one output format could be selected.` (stdout) | Keep one of `--raw`, `--graphite`, `--influxdb`, `--gnuplot`, `--jsonl`. |
+| `gnuplot mode need {x,y} or {x,ymin,ymax} parameters.` | Give two or three integers separated by commas or colons, for example `-p 200,10`. |
+| `gnuplot mode need x > 0.` (stdout) | The number of samples in the window must be positive. |
+| `gnuplot mode need ymin < ymax.` (stdout) | Swap the Y axis limits. In the `x,y` form the lower limit is zero, so `y` must be positive. |
+| `--gnuplot-rtl requires --gnuplot/-p mode.`, `--gnuplot-ohlc requires --gnuplot/-p mode.` | The modifier works only with `--gnuplot`; add `-p`. |
+| `only one command at a time (...)` | Split the commands into separate invocations. Watch out for single-dash options: `-yaml` means `-y -a ml`, which is an ad hoc query. |
+| `--yaml/-y requires --dir/-d, --detail/-t, --vars/-v or --bus/-b` | `--yaml` only changes the format and needs one of these commands. |
+| `--jsonl requires a command` | Add `--hello`, `--dir`, `--detail`, or `--select`. |
+| `--jsonl supports --hello, --dir, --detail or --select with nonnegative limits` | Remove the command or option that JSONL does not support, or the negative limit. |
+| `--idle-timeout applies only to --jsonl` | Add `--jsonl`; in the other formats, `timing.query_no_data_timeout_ms` sets the silence limit. |
+| `... live instances (...); use --server <name>` | Several instances are running and the command selects none. Choose a name from the list in the message. |
 
 ## Version information
 
