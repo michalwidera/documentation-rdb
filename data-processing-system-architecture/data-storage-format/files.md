@@ -427,6 +427,8 @@ _Fig. 18. The lazy-overwrite mechanism - overwriting the last .meta entry_
 
 Thanks to this, the `.meta` file grows only when the **null pattern changes** - not on every record. With continuous, uniform data arrival, the file has a constant size regardless of the number of records.
 
+A stream with `RETENTION` or `VOLATILE` keeps only its newest records, so its index has a fixed upper bound even when the pattern changes on every record. From time to time the engine merges the entries of records the store no longer holds into one entry with their total count and an all-`NULL` pattern. Numbering does not change: `meta` in `xtrdb` still reports the number of all records ever written. Gap markers that precede the merged records disappear with them. Releases up to and including 0.1.16 do not merge entries, and there the file grows without limit.
+
 ### Persistence and state recovery
 
 After the process restarts, a new `metaData` object loads the file via `loadIndex()` (sequence shown in Fig. 19):
@@ -437,6 +439,8 @@ After the process restarts, a new `metaData` object loads the file via `loadInde
 4. It computes `committedRecordCount_` as the sum of `recordCount` over all non-gap entries in the file.
 
 Opening does not change an existing `.meta` file, and neither does closing the store without a write. An incomplete entry at the end of the file, left by an interrupted write, is skipped when reading and disappears from the file on the first write.
+
+A failed index write, for example on a full disk, does not stop the engine. The log then shows an ERROR entry `misses its latest entry after a failed write`, and the complete set of entries stays in memory. The next write, or at the latest closing the store, removes the torn entry from the file and appends the missing ones. If space does not return before the engine stops, the file lacks the last entries. `.meta.shadow` works the same way.
 
 ```mermaid
 sequenceDiagram

@@ -22,6 +22,7 @@
     * [Field Expressions and Scalar Functions](query-language-construction/select-command/field-expressions-and-scalar-functions.md)
     * [Summation Operation Sequencing](query-language-construction/select-command/summation-sequencing.md)
     * [Interleaving Operation Sequencing](query-language-construction/select-command/interleaving-sequencing.md)
+    * [FILE Clause](query-language-construction/select-command/file-clause.md)
     * [VOLATILE Clause](query-language-construction/select-command/volatile-clause.md)
     * [STORAGE Types](query-language-construction/select-command/storage-types.md)
     * [Aggregate Operators](query-language-construction/select-command/aggregate-operators.md)
