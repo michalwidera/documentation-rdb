@@ -103,3 +103,9 @@ ok
 . print
 ...
 ```
+
+From the base name, `xtrdb` finds the other files of the same session: `measurement.meta.old1` and, if they exist, `measurement.shadow.old1` and `measurement.meta.shadow.old1`. For a stream with `RETENTION`, these are the segments `measurement_segment_<n>.old1`. The archive therefore shows the same records, `NULL` markers, and overwrites as the store did before rotation.
+
+An archive is opened read-only, and `xtrdb` does not create, change, or delete any file next to it. A number without archive files makes `open` refuse. When `measurement.meta.old1` is missing or describes a different number of records than the data, `xtrdb` prints a [warning](../../appendices/command-line-options/xtrdb.md#a-meta-index-that-disagrees-with-the-data).
+
+Releases up to and including 0.1.16 look for the index under the name `measurement.old1.meta`. There, every `NULL` field of an archive reads as zero, `RETENTION` segments read as an empty store, and unneeded files such as `measurement.old1.meta` and `measurement.old1.shadow` are left in the directory. They can be deleted if nothing was written to the archive with those releases.

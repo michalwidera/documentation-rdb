@@ -103,7 +103,7 @@ Opening `Storage` creates an empty `.meta` index if a result store has none, so 
 | `Descriptor` | A sequence of `Field`; `size_bytes` excludes configuration fields, `flat_element_count` counts data elements |
 | `Field` | `name`, `length`, `array_count`, `type` (`FieldType`) properties |
 | Descriptor methods | `has_field`, `field_index`, `byte_offset`, `field_type_name`, `storage_policy` |
-| `Storage(qry_id, file_name, storage_param="", storage_type="DEFAULT", lock_dir="", config="")` | Opens existing storage offline without compiling a plan |
+| `Storage(qry_id, file_name, storage_param="", storage_type="DEFAULT", lock_dir="", config="")` | Opens existing storage offline without compiling a plan. In releases after 0.1.16, a `file_name` ending in `.old<N>` opens a [rotation archive](../data-processing-system-architecture/data-storage-format/rotation.md) without changing its files, and a `UserWarning` gives both numbers when the `.meta` index describes a different number of records than the data; a `NULL` field may then come back as an ordinary value |
 | `Storage.descriptor`, `record_count`, `is_declared`, `closed` | Schema, record counter, source kind and handle status |
 | `Storage.read(i)`, `storage[i]`, `len(storage)` | Copied record or record count; negative indices count from the end |
 | `Storage.close()` and context manager | Closes storage, index and directory lock; reads after close refuse |

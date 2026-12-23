@@ -83,7 +83,7 @@ write [n]                       from payload send record to database
 | Command           | Description                                                             |
 | ------------------- | ---------------------------------------------------------------- |
 | `exit`, `quit`, `q` | Exit the tool. Written records remain on disk unless deletion was enabled through `rox`; changes made only in the payload buffer are not saved automatically. |
-| `quitdrop`, `qd`    | Exit and delete the open artifact files (data, `.desc`, `.meta`). A data file referenced by `REF` in `.desc` outside the storage directory and `storage.ref_dirs` is kept - only `.desc` is deleted. |
+| `quitdrop`, `qd`    | Exit and delete the open artifact files (data, `.desc`, `.meta`). A data file referenced by `REF` in `.desc` outside the storage directory and `storage.ref_dirs` is kept - only `.desc` is deleted. A rotation archive is left unchanged, together with its `.desc`. |
 
 ---
 
@@ -110,6 +110,8 @@ If a `.desc` file exists, the schema is read from it. If not, the schema must be
 If the data file cannot be opened, `open` prints the reason (such as `cannot open output file`) and leaves the storage unopened instead of terminating the process. If the attempt created a new `.desc` file but failed to open the data file, that descriptor file is removed. After fixing the cause, `open` can be retried.
 
 The `REF` field in an existing `.desc` points to the data file and may lead outside the directory set by the `storage` command - this is how the engine describes external `BINFILE`, `TEXTFILE`, and `DEVICE` sources, which `xtrdb` reads without restrictions. For a writable store (`DEFAULT`, `DIRECT`, `POSIX`, and others) whose `REF` points outside that directory, `open` refuses to open it: the diagnostic names the `.desc` and the data file, and refusal occurs before the file is created. Such writes can be allowed through the TOML configuration key `storage.ref_dirs` - a list of absolute directory paths where a `REF` from `.desc` may place the data file (see [xretractor options](xretractor.md#configuration-file-toml)). An invalid entry in this list stops `xtrdb` at startup with `Configuration error: storage.ref_dirs ...`. A `REF` supplied in the schema of `open name { ... }` is the operator's decision and is not subject to this restriction.
+
+A name ending in `.old<N>`, such as `open measurement.old1`, opens a [rotation archive](../../data-processing-system-architecture/data-storage-format/rotation.md#opening-a-rotated-file-in-xtrdb) together with its index and shadow files. An archive is read-only: `write`, `append`, `purge`, `rox`, and `quitdrop` refuse, and `xtrdb` neither creates nor changes any file next to it.
 
 Array field types: `STRING name[8]` means a text field 8 bytes long (array multiplicity = 8).
 
@@ -140,6 +142,20 @@ A successful `write N` or `append` sets the payload state to `stored`. Attemptin
 Write failures returned by the storage layer, including I/O errors, also set the state to `error`: `write` prints `write: ...`, and `append` prints `append: ...`; the terminal continues accepting commands. A batch script should check diagnostics and payload state because process exit code 0 does not confirm that every command succeeded.
 
 The write-state and read-only append-refusal contract is covered by the `it_xtrdb_write_status-run` integration test.
+
+### A `.meta` index that disagrees with the data
+
+On opening a store, `xtrdb` compares the number of records in the data file with the number described in `.meta`. They differ when `.meta` was deleted, truncated, or not copied along with the data. A process killed between writing a record and writing its index entry also leaves a difference, of one record. `xtrdb` prints a warning with both numbers to `stderr`:
+
+```text
+warning: 'measurement' holds 40 record(s), but its index 'measurement.meta' describes 30; NULL markers may be missing or misplaced, and writes are refused until purge
+```
+
+Reading still works and the exit code stays `0`. A record that the index does not describe is shown without `NULL` markers, so a zero may then be a `NULL` field. `write` and `append` refuse, because an appended record would receive another record's markers. Writing becomes possible again after `purge`, which deletes all records, or after restoring the correct `.meta` from a copy.
+
+There is no warning for a `VOLATILE` stream: its data never reaches the disk, and the `.meta` file it leaves can be viewed with `meta`. Appending to it also requires `purge`.
+
+Releases up to and including 0.1.16 do not compare these numbers: they show `NULL` as zero without a warning and accept writes.
 
 ---
 
@@ -207,7 +223,7 @@ The exit code only tells you whether the session started. Values are those of Li
 | `unrecognised option '...'` | `EINTR` (`4`) | Unknown command-line option. |
 | `Descriptor not found: ...`, `Descriptor does not parse: ...` | `0` | `--storagemap` did not find the `.desc` file or cannot read it. |
 
-Once the session has started, a command error neither ends the program nor changes the exit code, which stays `0`. A script must therefore check the output text and the result of `status`. Messages go to stdout, except `field not found`, which goes to `stderr`.
+Once the session has started, a command error neither ends the program nor changes the exit code, which stays `0`. A script must therefore check the output text and the result of `status`. Messages go to stdout, except `field not found` and the warning about a mismatched index, which go to `stderr`.
 
 | Command message | Cause | What to do |
 | --- | --- | --- |
@@ -221,6 +237,11 @@ Once the session has started, a command error neither ends the program nor chang
 | `open: storage: unsupported storage type '...' - expected one of ...` | The name given in `policy` or in the `TYPE` field is not a known profile. | Use one of the names listed in the message. |
 | `open: cannot open output file '...': ...` | A result store is opened for writing even if you only want to view it. `Permission denied` means no write permission, and `Too many levels of symbolic links` means a symbolic link in place of the data file. | Work on a copy of the files that you can write to. Replace the link with a regular file. |
 | `open: Bitset size ... exceeds remaining buffer (... bytes) in ...` | The `.meta` file contains a damaged entry. | Restore `.meta` from a copy. Do not delete it: `open` would create an empty index, and the information about `NULL` values and gaps would be lost. |
+| `warning: '...' holds N record(s), but its index '...' describes M; ...` | The `.meta` file describes a different number of records than the data file holds. | Reading is possible, but `NULL` markers may be wrong. Restore `.meta` from a copy; see [index that disagrees with the data](#a-meta-index-that-disagrees-with-the-data). |
+| `append: storage: '...' holds N record(s), ...; purge the storage to write again` | A write to a store with a mismatched index. The same applies to `write: ...`. | Restore `.meta` from a copy, or run `purge` if the records are no longer needed. |
+| `append: storage: '...' is a rotation archive, which is read-only`, `rox: a rotation archive is read-only` | An attempt to change an `.old<N>` archive. The same applies to `write: ...`, `purge: ...`, and `quitdrop`. | To change the data, copy the archive files to names without `.old<N>`. |
+| `open: cannot open output file '....old<N>': No such file or directory`, `open: groupFile: no retention segments of archive '...'` | There is no archive with this number. | `xtrdb -s name` lists the archives. |
+| `open: storage: '...' cannot be opened - a ... stream has no rotation archives` | `VOLATILE` streams and declared sources are not rotated. | Open the stream under its own name, without `.old<N>`. |
 | `meta file not found: ...` | The store has no `.meta` file. For a declared source this is the correct state. | For a result store, check the `storage` directory and whether all files were copied. |
 | `warning: unexpected meta payload alignment`, `truncated entry at index: ...` | `metaraw` found an incomplete entry at the end of the `.meta` file, usually after an interrupted write. | Earlier entries are valid and still used. Compare the record counts shown by `meta` and `size`. |
 | `field not found` | `setpos` does not support this field's type, such as `FLOAT`, `UINT`, or `RATIONAL`. The field exists, but the value was not stored even though `status` shows `changed`. | Use `set name value`. |
@@ -259,7 +280,7 @@ $ xtrdb
 .quit
 ```
 
-A dump has no `.meta` file either, so the `meta` and `metaraw` commands have nothing to show for it. This means the printed values are everything the file carries: a zero in a dump may be a genuine zero, a `NULL` field, or a record the engine did not have, and a transmission gap leaves no marker there at all. The dump contract is described in [Alerting implementation](../../query-execution/alerting-implementation.md#the-dump-contract-values-only-no-null-and-no-gaps).
+A dump has no `.meta` file either, so the `meta` and `metaraw` commands have nothing to show for it, and `open` prints the [mismatched index warning](#a-meta-index-that-disagrees-with-the-data). This means the printed values are everything the file carries: a zero in a dump may be a genuine zero, a `NULL` field, or a record the engine did not have, and a transmission gap leaves no marker there at all. The dump contract is described in [Alerting implementation](../../query-execution/alerting-implementation.md#the-dump-contract-values-only-no-null-and-no-gaps).
 
 ### Batch script
 
