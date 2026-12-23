@@ -55,11 +55,11 @@ help|h                          show this help
 append                          append payload to database
 cap [value]                     set device stream backread capacity
 desc|descc                      show schema (descc: compact single-line)
-dropfile [file1] [file2] ... }  remove listed file(s), end with }
+dropfile [file1] [file2] ... }  remove listed file(s), end with } on the same line
 dump                            show payload memory
-getpos [position]               show payload field value
+getpos [position]               show payload value, array elements have own positions
 hex|dec                         type of input/output of byte/number fields
-input [[field][value]]          fill payload
+input [[field][value]]          fill payload, all fields; pairs may continue on next lines
 list|rlist [count]              print first records
 meta                            show meta index (null patterns) for open db
 metaraw                         show internal meta file structure
@@ -70,11 +70,30 @@ purge                           remove all records from database
 read|rread [n]                  read record from database into payload
 rox                             remove on exit flip (data, .desc, .meta)
 set [field][value]              set payload field value
-setpos [position][number value] set payload field number value
+setpos [position][value]        set payload value, array elements have own positions
 size                            show database size in records
 status                          show current payload status
 write [n]                       from payload send record to database
 ```
+
+### Command arguments
+
+Arguments are given on the same line as the command. Only the schema in `open` and the further pairs in `input` may continue on the following lines.
+
+When an argument is missing or wrong, `xtrdb` prints a message with the command name, skips the rest of the line, and reads the next one. The records, the payload buffer, and the result of `status` stay unchanged:
+
+```text
+.set b 300
+set: '300' is not a valid BYTE value
+.write abc
+write: 'abc' is not a valid record number
+```
+
+A refused `open` also closes the store that was open before, so later commands answer `unconnected`.
+
+> **⚠️ Warning** A script goes on after a refusal. `append` or `write` after a refused `set` stores the previous buffer content, so a script that changes data should check the output text.
+
+Releases up to and including 0.1.16 do not check arguments. In them, a word given instead of a number ends the session without a message and with code `0`, and `write abc` first overwrites record 0. A number too large for a `BYTE` field is truncated (`300` gives `44`), a missing argument is taken from the next line, and `dropfile` without `}` also deletes files named in the commands that follow.
 
 ---
 
@@ -135,7 +154,7 @@ Examples:
 | `append`  | Append the current payload as a new record at the end of the file.    |
 | `purge`   | Delete all records from the file (truncate the file to 0 records). |
 
-An index outside the range of a result store, including an empty store, is rejected before reading: `read` and `rread` print `record out of range - read command`, leaving the payload and its previous state unchanged. `list` and `rlist` print `record out of range - list command` and move on to the next index. If the range check allows the request but the read itself reports a missing record or an error, the payload state changes to `error`; `list` and `rlist` then print `fetch error`. Declared sources (`BINFILE`, `TEXTFILE`, `DEVICE`) are read only sequentially: each `rread 0` fetches the next record, while `read` and `list` refuse to read a given position and set the state to `error`. The state can be checked with `status`.
+A negative index, or one outside the range of a result store, including an empty store, is rejected before reading: `read` and `rread` print `record out of range - read command`, leaving the payload and its previous state unchanged. When there are fewer than `N` records, `list` and `rlist` print all of them, followed by a single `record out of range - list command`. If the range check allows the request but the read itself reports a missing record or an error, the payload state changes to `error`; `list` and `rlist` then print `fetch error`. Declared sources (`BINFILE`, `TEXTFILE`, `DEVICE`) are read only sequentially: each `rread 0` fetches the next record, while `read` and `list` refuse to read a given position and set the state to `error`. The state can be checked with `status`.
 
 A successful `write N` or `append` sets the payload state to `stored`. Attempting `append` on a declared `BINFILE`, `TEXTFILE`, or `DEVICE` source that supports only reading sets the state to `error`: the source data and record count remain unchanged, and `xtrdb` continues accepting commands. The payload state reported by `status` is separate from the process exit code; this refusal does not require an error exit.
 
@@ -178,12 +197,27 @@ Releases up to and including 0.1.16 do not compare these numbers: they show `NUL
 
 | Command          | Description                                                                               |
 | ------------------ | ---------------------------------------------------------------------------------- |
-| `set field value` | Set the field with the given name in the payload buffer.                                     |
-| `setpos N value` | Set the field at index N (0-based) in the payload buffer.                               |
-| `getpos N`         | Print the value of the field at index N from the current payload.                              |
-| `input`            | Interactively fill the payload - enter values in order for each field.       |
+| `set field value` | Set the field with the given name in the payload buffer. An array field needs the values of all its elements, for example `set v 8 9 10`. |
+| `setpos N value` | Set the element at position N in the payload buffer.                               |
+| `getpos N`         | Print the value of the element at position N from the current payload, always in decimal. |
+| `input`            | Set all fields at once: `input field value field value ...`. Further pairs may continue on the following lines. The buffer changes only when all of them are correct. |
 | `status`           | Print the payload's state: `clean`, `fetched`, `changed`, `stored`, `error`.                      |
-| `hex` / `dec`      | Toggle numeric field input/output between hexadecimal and decimal. |
+| `hex` / `dec`      | Toggle input/output of `BYTE`, `INTEGER`, `UINT`, and `RATIONAL` fields between hexadecimal and decimal. Record numbers and positions are always decimal. |
+
+A position is the number of an element in the record, counted from 0. An array field takes as many positions as it has elements, and a `STRING` takes one. In the schema `{ INTEGER a INTEGER v[3] STRING s[8] INTEGER z }`, the field `a` has position 0, the elements of `v` have positions 1-3, `s` has position 4, and `z` has position 5.
+
+### Value notation
+
+A value is a single word in the notation of the field type and must fit in its range. The rule is the same for `set`, `setpos`, and `input`.
+
+| Field type | Valid notation | Examples that are refused |
+| --- | --- | --- |
+| `BYTE`, `INTEGER`, `UINT` | An integer, for example `-7`. After `hex`, hexadecimal, also with a prefix, for example `0x1F`. | `1.5`, `12abc`, `256` for `BYTE`, `-1` for `UINT` |
+| `RATIONAL` | `numerator/denominator`, for example `-3/4`. After `hex`, both numbers are hexadecimal. | `5`, `1/0` |
+| `FLOAT`, `DOUBLE` | A decimal number with a point or an exponent, for example `1.5` or `2e-3`. | `1,5`, `nan`, `inf`, `1e39` for `FLOAT` |
+| `STRING` | A word without spaces. Characters beyond the field length are dropped. | none |
+
+In releases up to and including 0.1.16, `setpos` sets only `BYTE`, `INTEGER`, `DOUBLE`, and `STRING` fields, and `getpos` prints nothing for `UINT` and `RATIONAL` fields. A position outside the record or after an array field may end the program there with the message `FATAL: descriptor: no field named ''`.
 
 ---
 
@@ -203,8 +237,8 @@ Releases up to and including 0.1.16 do not compare these numbers: they show `NUL
 | Command            | Description                                                                                     |
 | -------------------- | ---------------------------------------------------------------------------------------------- |
 | `rox`                | Toggle the "remove on exit" flag - deletes the data, `.desc`, and `.meta` when the tool exits; a data file outside the storage directory and `storage.ref_dirs` is kept, as with `quitdrop`. |
-| `cap N`              | Set the backread buffer capacity for stream devices.                     |
-| `dropfile f1 f2 … }` | Delete the listed files. The list ends with the token `}`.                                     |
+| `cap N`              | Set the backread buffer capacity for stream devices, from 0 to 65536.    |
+| `dropfile f1 f2 … }` | Delete the listed files. The list is closed by `}` on the same line, separated by a space; without it, `dropfile` deletes nothing. |
 | `echo text`         | Print text to the terminal (useful in scripts).                                        |
 | `system command`   | Invoke a shell command.                                                               |
 | `#` or `rem`        | A comment line (ignored). `#` doesn't even print a prompt.                           |
@@ -223,13 +257,20 @@ The exit code only tells you whether the session started. Values are those of Li
 | `unrecognised option '...'` | `EINTR` (`4`) | Unknown command-line option. |
 | `Descriptor not found: ...`, `Descriptor does not parse: ...` | `0` | `--storagemap` did not find the `.desc` file or cannot read it. |
 
-Once the session has started, a command error neither ends the program nor changes the exit code, which stays `0`. A script must therefore check the output text and the result of `status`. Messages go to stdout, except `field not found` and the warning about a mismatched index, which go to `stderr`.
+Once the session has started, a command error neither ends the program nor changes the exit code, which stays `0`. A script must therefore check the output text and the result of `status`. Messages go to stdout, except the warning about a mismatched index, which goes to `stderr`.
 
 | Command message | Cause | What to do |
 | --- | --- | --- |
 | `unconnected` | The command needs an open store and none is open. | Run `open`. In a script, look for an earlier `open: ...` refusal, because every later command then answers this way. |
-| `?` | Unknown command. It also appears when a schema was given for a store that already has a `.desc`, or when `set` or `setpos` did not accept the value: the unread words are then treated as commands. | Check the spelling; for an existing store, use `open name` alone. |
-| `unrecognized or missing file:...` | The file name is missing after `open`. | Give the name before the schema brace. |
+| `?` | Unknown command. It also appears when a schema was given for a store that already has a `.desc`: the words of the schema are then treated as commands. | Check the spelling; for an existing store, use `open name` alone. |
+| `<command>: missing ...` | An argument is missing on the command line, for example `set: missing BYTE value` or `read: missing record number`. | Add the argument on the same line. |
+| `<command>: '...' is not a valid ...` | The word is not a decimal number (`record number`, `number of records`, `capacity`, `position`) or not a value of the field type (`BYTE value`). | Correct the argument; [value notation](#value-notation) gives the rules. |
+| `set: unknown field '...'`, `input: unknown field '...'` | The schema has no field with this name. | Check the names with `desc`. |
+| `setpos: position N is out of range - the record has M element(s), counted from 0` | The position is outside the record. The same applies to `getpos: ...`. | Count the elements of the fields shown by `desc`; the last one has a position one less than `M`. |
+| `cap: capacity N is out of range 0..65536` | The backread buffer capacity is out of range. | Give a value within the range. |
+| `dropfile: the list has to end with '}' on the same line - nothing removed` | The `dropfile` line has no closing brace. | Add `}` separated by a space. |
+| `dropfile: cannot remove '...': ...` | The file could not be deleted, for example because the name is a non-empty directory. The other files on the list were deleted. | Check the name and the directory permissions. |
+| `unrecognized or missing file:...` | The file name is missing on the `open` line. | Give the name before the schema brace, on the same line as `open`. |
 | `open: no descriptor file for '...' and no schema - use: open ... { <schema> }` | There is no `.desc` file and no schema was given. | Check the name and the `storage` directory. For a DUMP file, give the schema in braces. |
 | `open: schema for '...' is not closed with '}'` | Input ended before the end of the schema. | Add `}` separated by a space. |
 | `invalid schema:...` | The schema contains an error; the preceding `Syntax error @Descriptor` message shows where. | Correct the field type or name, for example `INTEGER a`. |
@@ -244,14 +285,11 @@ Once the session has started, a command error neither ends the program nor chang
 | `open: storage: '...' cannot be opened - a ... stream has no rotation archives` | `VOLATILE` streams and declared sources are not rotated. | Open the stream under its own name, without `.old<N>`. |
 | `meta file not found: ...` | The store has no `.meta` file. For a declared source this is the correct state. | For a result store, check the `storage` directory and whether all files were copied. |
 | `warning: unexpected meta payload alignment`, `truncated entry at index: ...` | `metaraw` found an incomplete entry at the end of the `.meta` file, usually after an interrupted write. | Earlier entries are valid and still used. Compare the record counts shown by `meta` and `size`. |
-| `field not found` | `setpos` does not support this field's type, such as `FLOAT`, `UINT`, or `RATIONAL`. The field exists, but the value was not stored even though `status` shows `changed`. | Use `set name value`. |
-| `record out of range - read command`, `record out of range - list command`, `record out of range - Check append command.` | The index exceeds the number of records. | Check `size`. A new record is added by `append`, not `write`. |
+| `record out of range - read command`, `record out of range - list command`, `record out of range - Check append command.` | The index is negative or exceeds the number of records. | Check `size`. A new record is added by `append`, not `write`. |
 | `read: storage::read: cannot read directly from a declared (DEVICE/TEXTSOURCE) storage` | A declared source cannot be read at a given position. | Repeat `rread 0`. |
 | `read: ... (result=34: Numerical result out of range)` | The `MEMORY` ring no longer holds this record. The same applies to `write: ...`. | Choose a newer index or a larger `RETMEMORY` in the schema. |
 | `append: read-only storage`, `purge: ... (result=95: Operation not supported)` | A declared source is read-only. | Change the data at the producer or work on a separate store. |
 | `system command error: ...` | The shell command failed. The number is the status of the `system(3)` function: exit code `1` is shown as `256`. | Run the command directly in a shell. |
-
-> **⚠️ Warning** `set` does not report every mistake in the terminal. The name of a nonexistent field goes only to the log, and text given for a numeric field ends the session without a message and with code `0`, so the rest of the script is not executed. `setpos` and `getpos` do not check whether the index is within the schema. Check field names, types, and order first with `desc`.
 
 ---
 
