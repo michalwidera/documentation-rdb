@@ -4,7 +4,7 @@ RetractorDB's primary deployment platform is Linux on x86-64 and ARM64 (AArch64)
 
 ## Choosing an installation method
 
-[Release 0.1.15](linux-releases.md) provides four command-line tools. Alongside `xretractor`, `xqry`, and `xtrdb`, it includes [`rql2svg`](../appendices/command-line-options/rql2svg.md) for drawing query plans. To run queries in Python, install the [PyPI package](python-jupyter.md).
+[Release 0.1.16](linux-releases.md) provides four command-line tools. Alongside `xretractor`, `xqry`, and `xtrdb`, it includes [`rql2svg`](../appendices/command-line-options/rql2svg.md) for drawing query plans. To run queries in Python, install the [PyPI package](python-jupyter.md).
 
 | Method | Use | Binary location |
 | --- | --- | --- |

@@ -4,7 +4,7 @@
 
 ## Draw your first plan
 
-After [installing release 0.1.15](../../system-installation/linux-releases.md), run these commands in an empty directory. The query file is enough to draw this plan. You can leave out the sample data file `input.txt`.
+After [installing release 0.1.16](../../system-installation/linux-releases.md), run these commands in an empty directory. The query file is enough to draw this plan. You can leave out the sample data file `input.txt`.
 
 ```bash
 mkdir -p demo

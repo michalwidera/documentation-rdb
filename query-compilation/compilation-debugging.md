@@ -86,7 +86,7 @@ The plan is topologically ordered: every producer appears before the streams tha
 
 ### Query plan as SVG
 
-Run [`rql2svg`](../appendices/command-line-options/rql2svg.md) from release 0.1.15 in the directory containing `query.rql`. It runs `xretractor query.rql -c` and saves the drawing to `plan.svg`. The `--cards` option adds cards showing the field expressions at each node.
+Run [`rql2svg`](../appendices/command-line-options/rql2svg.md) from release 0.1.16 in the directory containing `query.rql`. It runs `xretractor query.rql -c` and saves the drawing to `plan.svg`. The `--cards` option adds cards showing the field expressions at each node.
 
 ```bash
 rql2svg query.rql --cards --outfile plan.svg

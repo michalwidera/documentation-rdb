@@ -1,6 +1,6 @@
 # Python and Jupyter API
 
-This chapter describes the API of the engine embedded in the `retractordb` 0.1.15 package, including the storage-directory contract. Separate pages cover [wheel and Jupyter installation](../system-installation/python-jupyter.md), [building the library](../system-installation/python-build.md), and [notebook acceptance](notebook-acceptance.md). [C2/C3 history](embedded-integration-history.md) does not replace this contract.
+This chapter describes the API of the engine embedded in the `retractordb` 0.1.16 package, including the storage-directory contract. Separate pages cover [wheel and Jupyter installation](../system-installation/python-jupyter.md), [building the library](../system-installation/python-build.md), and [notebook acceptance](notebook-acceptance.md). [C2/C3 history](embedded-integration-history.md) does not replace this contract.
 
 ## Roles and scope
 

@@ -184,7 +184,7 @@ scripts/buildrdb.sh release package
 
 The `package` option restores the production switch values and rebuilds the selected directory before running CPack. Do not run packaging from `Release-Ablation` or `Release-Probe` directories.
 
-By default, CLI packages include `xretractor`, `xqry`, `xtrdb`, and [`rql2svg`](command-line-options/rql2svg.md). Under the installation prefix, `share/doc/retractordb/` contains `LICENSE`, the combined third-party notices for the engine and `rql2svg` in `THIRD-PARTY-NOTICES.md`, and the manual in `rql2svg/README.md`. The [license matrix](https://github.com/michalwidera/retractordb/blob/v0.1.15/MATRIX_LICENSE_EN.md) lists the components of release 0.1.15.
+By default, CLI packages include `xretractor`, `xqry`, `xtrdb`, and [`rql2svg`](command-line-options/rql2svg.md). Under the installation prefix, `share/doc/retractordb/` contains `LICENSE`, the combined third-party notices for the engine and `rql2svg` in `THIRD-PARTY-NOTICES.md`, and the manual in `rql2svg/README.md`. The [license matrix](https://github.com/michalwidera/retractordb/blob/v0.1.16/MATRIX_LICENSE_EN.md) lists the components of release 0.1.16.
 
 | Variant | Default contents and paths |
 | --- | --- |
