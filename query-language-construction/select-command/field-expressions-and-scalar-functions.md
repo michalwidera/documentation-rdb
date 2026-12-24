@@ -89,7 +89,7 @@ Every function takes one expression argument. The only exception is the optional
 
 ### Results that are not finite numbers
 
-A function from the *Mathematical* group yields `NULL` when its result is `NaN` or infinite, whatever the argument type. For a `DOUBLE` field `v`, `Sqrt(v)` yields `NULL` for -1, and `log(v)` for 0. The same applies to `v^0.5` and `exp(1000)`. The rule also covers an argument that is already `NaN` or infinite, for example one read from a `BINFILE` source. Aggregates skip `NULL`, so a single negative sample does not spoil a window average.
+A function from the *Mathematical* group yields `NULL` when its result is `NaN` or infinite, whatever the argument type. For a `DOUBLE` field `v`, `Sqrt(v)` yields `NULL` for -1, and `log(v)` for 0. The same applies to `v^0.5` and `exp(1000)`. The rule also covers an argument that is already `NaN` or infinite, for example one read from a `BINFILE` source, with one exception: `exp` of negative infinity yields 0. Aggregates skip `NULL`, so a single negative sample does not spoil a window average.
 
 The rule does not cover `+`, `-`, `*`, and `/` over `FLOAT` and `DOUBLE`: overflow in these operations yields infinity. Division by zero yields `NULL`.
 
