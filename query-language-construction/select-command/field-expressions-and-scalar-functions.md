@@ -87,6 +87,14 @@ The sole name-and-arity list shared by the compiler and evaluator is the `rqlFun
 
 Every function takes one expression argument. The only exception is the optional output field width in `to_string(expression : width)`.
 
+### Results that are not finite numbers
+
+A function from the *Mathematical* group yields `NULL` when its result is `NaN` or infinite, whatever the argument type. For a `DOUBLE` field `v`, `Sqrt(v)` yields `NULL` for -1, and `log(v)` for 0. The same applies to `v^0.5` and `exp(1000)`. The rule also covers an argument that is already `NaN` or infinite, for example one read from a `BINFILE` source. Aggregates skip `NULL`, so a single negative sample does not spoil a window average.
+
+The rule does not cover `+`, `-`, `*`, and `/` over `FLOAT` and `DOUBLE`: overflow in these operations yields infinity. Division by zero yields `NULL`.
+
+In releases up to and including 0.1.16, `Sqrt`, `log`, `log2`, `tan`, `Floor`, `Ceil`, `round`, `trunc`, and `Abs` over `FLOAT` and `DOUBLE` return `NaN` or infinity in these cases, and the average and sum of a window containing such a value are not finite either. In those releases, `^` over `FLOAT` yields infinity when the result exceeds the range of that type.
+
 ### Predicates and missing values
 
 - `isnull(x)` returns 1 for NULL and 0 for a present value;

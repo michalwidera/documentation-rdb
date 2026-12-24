@@ -203,15 +203,12 @@ The CMake option `-DRDB_SANITIZE=address,undefined` enables AddressSanitizer and
 On Linux, the scheduled `manual-nightly-full` workflow (job `build-debug-sanitize-mydocker` in `.circleci/config.yml`) and its local equivalent `scripts/test-ci.sh --profile nightly-sanitize` configure `build/Debug` with `-DRDB_SANITIZE=address,undefined` and build and install the binaries with four parallel jobs. They set `ASAN_OPTIONS=log_path=<working_directory>/build/sanitizer-logs/asan` and `UBSAN_OPTIONS=print_stacktrace=1`, then run the following command.
 
 ```bash
-ctest -j 4 -V -LE 'valgrind|api' -E '^(it_slot_schedule-run|it_packaging)$'
+ctest -j 4 -V -LE 'valgrind|api' -E '^it_packaging$'
 ```
 
 After the main `ctest` run, the API tests (`cmake --build build/Debug --target test-api`) and the `Sanitizer reports (ASan/LSan)` check always run. Any ASan or LSan report in `build/sanitizer-logs/` fails the job, even if a test script failed to propagate the error to CTest. UBSan writes diagnostics to `stderr` and terminates the process with exit code `1`.
 
-The `-E` filter excludes two tests from `nightly-sanitize`. Both still run in ordinary `Debug` and `Release` builds.
-
-- `it_slot_schedule-run` failed wall-clock assertions under ASan on four vCPUs in three out of three runs, each without a sanitizer report (open issue `#652`). It has no Valgrind variant.
-- `it_packaging` exceeds the 60-second timeout when CPack compresses instrumented `Debug` binaries. This test checks the package layout without running engine code.
+The `-E` filter excludes only `it_packaging` from `nightly-sanitize`. The test exceeds the 60-second timeout when CPack compresses instrumented `Debug` binaries, and it checks the package layout without running engine code. It still runs in ordinary `Debug` and `Release` builds.
 
 On the Apple development port, the ready-made entry point is `scripts/macos-build.sh --sanitize`. Running ordinary tests without Valgrind does not enable sanitizers automatically. `scripts/macos-build.sh release` selects the Release configuration but does not implement the production contract of `buildrdb.sh release`. See [Apple development environment](../system-installation/source-build.md#apple-development-environment) for the full workflow and limitations.
 
