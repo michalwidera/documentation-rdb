@@ -221,7 +221,7 @@ Output field size: 8 (from `to_string`) + 3 (literal `_ok`) = 11 bytes.
 
 ### Use cases
 
-`to_string` is useful when exporting to systems that accept text data (Graphite, InfluxDB via `xqry`), or when creating event labels combined with `DO DUMP` output.
+`to_string` is useful when exporting to systems that accept text data (for example InfluxDB via `xqry`), or when creating event labels combined with `DO DUMP` output.
 
 ---
 

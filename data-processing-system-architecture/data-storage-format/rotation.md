@@ -24,6 +24,16 @@ In a systemd unit, a plan refusal at startup clears the service query file, whil
 
 The counter is written through a temporary file: its contents are synchronized with `fsync`, and `rename` then replaces the destination file. Failure before that replacement completes returns Result with `Errc::IO` from the factory; xretractor stops startup with code `EIO`, without clearing the service plan. A read failure or invalid contents detected only when creating the object, after the earlier check, receive the same treatment. After replacement, the engine attempts to `fsync` the directory; failure is reported at ERROR level, but neither rolls back the reservation nor stops startup. The `ut_persistentCounter::PersistentCounterTest.construction_reserves_next_value` test checks the saved value while the object is still alive; refusal classes are covered by `ut_persistentCounter` and `it_env_error_exit-run`.
 
+## Changing field types with retained files
+
+The `.desc` file gets no `.old<N>` suffix: one file describes the working store and all archives of the stream. With `ROTATION`, a `SELECT` stream must therefore have the same field types, sizes, and order as the retained `.desc`. Only field names may change. Any other difference causes the refusal `descriptor schema mismatch` at startup with code `71`, and the files stay unchanged.
+
+The refusal also covers the `.desc` of a `SELECT` stream with a numeric array field, such as `INTEGER a[3]`, written by releases up to and including 0.1.8. Newer releases write a separate field for each element.
+
+To change a field type, give the stream a new name, or move its `.desc` together with the archives to another directory.
+
+Releases up to and including 0.1.16 do not refuse when the new type is wider. After a change such as `INTEGER` to `DOUBLE`, the engine stops on the first record with the error `program field type does not match descriptor type`, and a longer string is cut without warning to the length in `.desc`.
+
 ## Control flow during rotation
 
 At a clean shutdown of session N, the data file, metadata index, and existing shadow files receive the same `.oldN` suffix. The diagram shows the archival order for disk storage; `MEMORY` stores and `DECLARE` sources do not participate in this rotation.

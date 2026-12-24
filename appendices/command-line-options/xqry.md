@@ -206,7 +206,7 @@ Diagnostics and the exit code for this path are covered by the `it_select_loop_f
 | Option | Format |
 | --- | --- |
 | `-r` / `--raw` | Undecorated text, used by default. |
-| `-g` / `--graphite` | Graphite-compatible rows. |
+| `-g` / `--graphite` | Graphite-compatible rows. [Graphite output](#graphite-output) describes how values are written. |
 | `-f` / `--influxdb` | InfluxDB line protocol. [InfluxDB output](#influxdb-output) describes how values are written. |
 | `-p` / `--gnuplot x,y` or `x,ymin,ymax` | Data and commands for feeding gnuplot directly. `x` is the number of samples in the window. The Y axis spans 0 to `y`, or `ymin` to `ymax`. `x > 0` and `ymin < ymax` are required. |
 | `-z` / `--gnuplot-rtl` | A gnuplot modifier that puts the newest samples on the right. |
@@ -215,6 +215,18 @@ Diagnostics and the exit code for this path are covered by the `it_select_loop_f
 Only one format may be selected. `--gnuplot-rtl` and `-o` / `--gnuplot-ohlc` require `--gnuplot` and can be combined. In `--gnuplot-ohlc` mode the first `-p` parameter counts samples, not candles; the record layout and the drawing rules are described in the [Candlestick Chart (OHLC)](../../usage-examples/candlestick-chart-ohlc.md) example. Raw format sends all array-field elements and preserves the `NULL` map per element.
 
 In OHLC output, records without valid candle values do not produce candles, but may still produce a sample line. If the current window has no valid candles, `xqry` sends only the sample series; if it has no valid samples, only the candle series. A window with no valid points sends no empty `plot` command to gnuplot.
+
+### Graphite output
+
+`--graphite` prints a separate row for each value: `stream.field value time`, with the reception time in seconds. Array elements are named `field.0`, `field.1`, and so on.
+
+```text
+r.avg 1.5 1798072543
+```
+
+Graphite accepts only numbers. `RATIONAL` is therefore printed as the quotient, for example `3/2` as `1.5`, while `NULL`, NaN, infinity, and a string that is not a number produce no row.
+
+Releases up to and including 0.1.16 print `RATIONAL` as `3/2`, and NaN, infinity, and strings unchanged. Graphite does not accept rows with a fraction, NaN, or such a string.
 
 ### InfluxDB output
 
@@ -288,7 +300,11 @@ Mutating commands, `--bus`, YAML, other output formats, `--null`, and `--wait-se
 
 ## One command at a time
 
-`--select`, `--detail`, `--adhoc`, `--reset`, `--dir`, `--vars`, `--horizon`, `--bus`, and `--hello` are distinct commands; passing several at once exits with code `22`. `--kill` can deliberately be combined with `--select -m N` or with `--adhoc` to stop the server after the operation.
+`--select`, `--detail`, `--adhoc`, `--reset`, `--dir`, `--vars`, `--horizon`, `--bus`, and `--hello` are distinct commands; passing several at once exits with code `22`.
+
+Use `--kill` alone, or with `--select -m N` to stop the server after receiving `N` records. With another command, with `--select` without a positive `-m`, or with `-m N` alone, the client refuses with code `22` and sends nothing to the server. To run another command and stop the server, call `xqry` twice.
+
+In releases up to and including 0.1.16, `--kill` with another command executes only one of the two. For example, `--kill --adhoc` stops the server without attaching the query and returns code `0`.
 
 ## Waiting for a server
 
@@ -344,6 +360,7 @@ The client checks its arguments before sending anything to the server. All refus
 | `gnuplot mode need ymin < ymax.` (stdout) | Swap the Y axis limits. In the `x,y` form the lower limit is zero, so `y` must be positive. |
 | `--gnuplot-rtl requires --gnuplot/-p mode.`, `--gnuplot-ohlc requires --gnuplot/-p mode.` | The modifier works only with `--gnuplot`; add `-p`. |
 | `only one command at a time (...)` | Split the commands into separate invocations. Watch out for single-dash options: `-yaml` means `-y -a ml`, which is an ad hoc query. |
+| `--kill works alone or with --select and --elimitqry` | Run the other command in a separate call, then `--kill`. With `--select`, add `-m N`. |
 | `--yaml/-y requires --dir/-d, --detail/-t, --vars/-v or --bus/-b` | `--yaml` only changes the format and needs one of these commands. |
 | `--jsonl requires a command` | Add `--hello`, `--dir`, `--detail`, or `--select`. |
 | `--jsonl supports --hello, --dir, --detail or --select with nonnegative limits` | Remove the command or option that JSONL does not support, or the negative limit. |

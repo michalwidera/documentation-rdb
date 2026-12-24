@@ -102,7 +102,7 @@ Releases up to and including 0.1.16 do not check arguments. In them, a word give
 | Command           | Description                                                             |
 | ------------------- | ---------------------------------------------------------------- |
 | `exit`, `quit`, `q` | Exit the tool. Written records remain on disk unless deletion was enabled through `rox`; changes made only in the payload buffer are not saved automatically. |
-| `quitdrop`, `qd`    | Exit and delete the open artifact files (data, `.desc`, `.meta`). A data file referenced by `REF` in `.desc` outside the storage directory and `storage.ref_dirs` is kept - only `.desc` is deleted. A rotation archive is left unchanged, together with its `.desc`. |
+| `quitdrop`, `qd`    | Exit and delete all files of the open artifact: data, `.desc`, `.meta`, shadow files, and `RETENTION` segments. A data file referenced by `REF` in `.desc` outside the storage directory and `storage.ref_dirs` is kept - only `.desc` is deleted. A rotation archive is left unchanged, together with its `.desc`. |
 
 ---
 
@@ -155,6 +155,8 @@ Examples:
 | `purge`   | Delete all records from the file (truncate the file to 0 records). |
 
 A negative index, or one outside the range of a result store, including an empty store, is rejected before reading: `read` and `rread` print `record out of range - read command`, leaving the payload and its previous state unchanged. When there are fewer than `N` records, `list` and `rlist` print all of them, followed by a single `record out of range - list command`. If the range check allows the request but the read itself reports a missing record or an error, the payload state changes to `error`; `list` and `rlist` then print `fetch error`. Declared sources (`BINFILE`, `TEXTFILE`, `DEVICE`) are read only sequentially: each `rread 0` fetches the next record, while `read` and `list` refuse to read a given position and set the state to `error`. The state can be checked with `status`.
+
+On a declared source, `rread N` with `N` greater than zero reads the record `N` positions before the most recently fetched one. It fetches no new record and does not change the history. The history holds as many records as `cap` sets, one by default, so `N` must be smaller than that number. In releases up to and including 0.1.16, every such command reads the most recently fetched record instead of the earlier one.
 
 A successful `write N` or `append` sets the payload state to `stored`. Attempting `append` on a declared `BINFILE`, `TEXTFILE`, or `DEVICE` source that supports only reading sets the state to `error`: the source data and record count remain unchanged, and `xtrdb` continues accepting commands. The payload state reported by `status` is separate from the process exit code; this refusal does not require an error exit.
 
@@ -236,12 +238,14 @@ In releases up to and including 0.1.16, `setpos` sets only `BYTE`, `INTEGER`, `D
 
 | Command            | Description                                                                                     |
 | -------------------- | ---------------------------------------------------------------------------------------------- |
-| `rox`                | Toggle the "remove on exit" flag - deletes the data, `.desc`, and `.meta` when the tool exits; a data file outside the storage directory and `storage.ref_dirs` is kept, as with `quitdrop`. |
+| `rox`                | Toggle removal on exit: the first `rox` after `open` turns it on, the second turns it off. The same files are deleted and kept as with `quitdrop`. |
 | `cap N`              | Set the backread buffer capacity for stream devices, from 0 to 65536.    |
 | `dropfile f1 f2 … }` | Delete the listed files. The list is closed by `}` on the same line, separated by a space; without it, `dropfile` deletes nothing. |
 | `echo text`         | Print text to the terminal (useful in scripts).                                        |
 | `system command`   | Invoke a shell command.                                                               |
 | `#` or `rem`        | A comment line (ignored). `#` doesn't even print a prompt.                           |
+
+In releases up to and including 0.1.16, the first `rox` in a session does not turn removal on, and `rox` and `quitdrop` leave the `.shadow` file and the `RETENTION` segments behind. A new artifact with the same name then reads the old values. Delete these files manually before reusing the name.
 
 ---
 
