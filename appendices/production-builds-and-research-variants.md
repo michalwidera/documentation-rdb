@@ -134,6 +134,42 @@ REWRITE_APPLIED r1=<count> r2=<count> r3=<count>
 
 The compiler resets the counters before each invocation. `r1` counts applied shift simplifications in interleaves. `r2` counts distinct `STREAM_ADD` nodes whose operands the compiler swapped during plan comparison. `r3` is the number of simplifications in field programs and `RULE` conditions: constant folds, combined constant tails, removed neutral elements, and replacements of a repeated exact factor by a power (`E*E*E -> E^3`). That last rule covers only the `BYTE`, `INTEGER`, `UINT`, and `RATIONAL` types; it does not rewrite `FLOAT` or `DOUBLE` multiplication. The counters describe applied rewrites, not speedup. With `RDB_BENCH_PROBE=OFF`, the counter code is absent from the binary and no `REWRITE_APPLIED` line is emitted.
 
+## In-memory streams without a `.meta` file
+
+The data of in-memory streams (`VOLATILE` and `STORAGE MEMORY`) never reaches the disk, but by default the engine still writes their `NULL` index there: it opens and writes the `.meta` file for every record. Issue [#711](https://github.com/michalwidera/retractordb/issues/711) describes an engine that does not create this file. The source code has supported this since release 0.1.17: an engine built with the CMake option `RDB_MEMORY_INDEX_IN_RAM=ON` behaves as the issue describes.
+
+The option is off by default (`OFF`), including in `scripts/buildrdb.sh release` and in the published packages, so you have to build this variant yourself. In the `retractordb` repository directory:
+
+```bash
+scripts/buildrdb.sh release
+B=$PWD/build/Release-MemoryIndex
+cmake -S . -B "$B" -G Ninja -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_TOOLCHAIN_FILE="$PWD/build/Release/generators/conan_toolchain.cmake" \
+  -DCMAKE_INSTALL_PREFIX="$B/installed" -DRDB_MEMORY_INDEX_IN_RAM=ON
+cmake --build "$B"
+```
+
+Among other things, the first command prepares the Conan toolchain that the variant's configuration uses. The programs are placed in `build/Release-MemoryIndex/src` and do not replace the production `build/Release`.
+
+| Behavior | `OFF` (default) | `ON` |
+| --- | --- | --- |
+| `NULL` index of an in-memory stream | in the `.meta` file | in process memory only |
+| Files of an in-memory stream | `.desc` and `.meta` | `.desc` |
+| `meta` command in `xtrdb` after the engine exits | shows the index left behind | `meta file not found` |
+| Values and `NULL` markers seen by stream readers | no difference | no difference |
+| Streams stored on disk | no difference | no difference |
+
+The gain is less work for every record of an in-memory stream. A `.meta` file left by an engine built with `OFF` is removed when the plan starts.
+
+`xretractor --build-info` does not show this option. To see the value used in a given build directory, run `grep RDB_MEMORY_INDEX_IN_RAM build/Release-MemoryIndex/CMakeCache.txt`. The variant's tests use the programs found in `PATH`, so point it at the right directory before running them:
+
+```bash
+export PATH="$B/src/retractor:$B/src/rdb:$B/src/qry:$PATH"
+ctest --test-dir "$B/test" -LE 'valgrind|api' --output-on-failure
+```
+
+The option is temporary: the `ON` behavior will eventually replace the default, and the switch will be removed.
+
 ## Inspecting a variant manually
 
 Every `xretractor` provides:
