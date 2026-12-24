@@ -178,7 +178,7 @@ When returning an abandoned queue to the pool, rename failure leads to ordinary 
 | Presentation-format verdict | Symbolic code | Typical cause and action |
 | --- | --- | --- |
 | `stream unknown to the server` | `ENOENT` | Wrong name, a different server, or a stream removed by reset; check `--server`, `--dir`, and the schema. |
-| `server did not answer within the timeout` | `ETIMEDOUT` | No response; check the process, IPC, and load, not just files in `/dev/shm`. |
+| `server did not answer within the timeout` | `ETIMEDOUT` | No response; check the process, IPC, and load, not just files in `/dev/shm`. After `--kill` it means [no confirmation of shutdown](../appendices/command-line-options/xqry.md#exit-code-after---kill). |
 | `server did not create the client response queue` | `ENOSR` | `show` refusal, insufficient memory, IPC verification failure, or epoch closure. The cause from `error.response` is recorded in the client log. |
 | `server dropped this client: it did not keep up with the stream` | `ECONNABORTED` | The server is running, but this client's queue filled up and the subscription was removed. Receive faster, keep the output unblocked, or subscribe to a narrower stream, then repeat the command; the gap is not replayed. |
 | `stream delivered nothing within the timeout; the server is alive` | `ETIMEDOUT` | The subscription is still active, but the stream went silent after earlier records. Check its source. If records arrive less often than the limit, increase `timing.query_no_data_timeout_ms`. |

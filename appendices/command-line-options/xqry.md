@@ -207,7 +207,7 @@ Diagnostics and the exit code for this path are covered by the `it_select_loop_f
 | --- | --- |
 | `-r` / `--raw` | Undecorated text, used by default. |
 | `-g` / `--graphite` | Graphite-compatible rows. |
-| `-f` / `--influxdb` | InfluxDB line protocol. |
+| `-f` / `--influxdb` | InfluxDB line protocol. [InfluxDB output](#influxdb-output) describes how values are written. |
 | `-p` / `--gnuplot x,y` or `x,ymin,ymax` | Data and commands for feeding gnuplot directly. `x` is the number of samples in the window. The Y axis spans 0 to `y`, or `ymin` to `ymax`. `x > 0` and `ymin < ymax` are required. |
 | `-z` / `--gnuplot-rtl` | A gnuplot modifier that puts the newest samples on the right. |
 | `-o` / `--gnuplot-ohlc` | A gnuplot modifier that draws a candlestick chart: the record is open, high, low, close, followed by that candle's samples. |
@@ -215,6 +215,23 @@ Diagnostics and the exit code for this path are covered by the `it_select_loop_f
 Only one format may be selected. `--gnuplot-rtl` and `-o` / `--gnuplot-ohlc` require `--gnuplot` and can be combined. In `--gnuplot-ohlc` mode the first `-p` parameter counts samples, not candles; the record layout and the drawing rules are described in the [Candlestick Chart (OHLC)](../../usage-examples/candlestick-chart-ohlc.md) example. Raw format sends all array-field elements and preserves the `NULL` map per element.
 
 In OHLC output, records without valid candle values do not produce candles, but may still produce a sample line. If the current window has no valid candles, `xqry` sends only the sample series; if it has no valid samples, only the candle series. A window with no valid points sends no empty `plot` command to gnuplot.
+
+### InfluxDB output
+
+`--influxdb` prints one [line protocol](https://docs.influxdata.com/influxdb/v1/write_protocols/line_protocol_reference/) line per record: the stream name, the fields, and the reception time in nanoseconds. Array elements have the keys `field_0`, `field_1`, and so on.
+
+```text
+measurement state="inlet, left",temp=21.5,mean=1.5 1798069549445447297
+```
+
+| Value | Output |
+| --- | --- |
+| `STRING` | In double quotes. `"` and `\` are preceded by `\`, and a newline becomes the two characters `\n`. |
+| `BYTE`, `INTEGER`, `UINT`, `FLOAT`, `DOUBLE` | A number without the `i` suffix, so the database takes it as a float. |
+| `RATIONAL` | The quotient, for example `3/2` as `1.5`. The `--raw` format shows the exact fraction. |
+| `NULL`, NaN, and infinity | The field is omitted, because the format cannot represent it. A record without any field produces no line. |
+
+Releases up to and including 0.1.16 do not produce valid line protocol for strings, `RATIONAL`, NaN, and infinity: they print them as `x,y`, `3/2`, `-nan`, and `-inf`.
 
 ## Ad hoc commands
 
@@ -292,7 +309,7 @@ A script should distinguish causes by exit code and read the details from `stder
 
 | Code | Value | When it occurs |
 | --- | --- | --- |
-| - | `0` | The command completed. This includes `--bus` with no instance and `--dir`, `--vars`, and `--horizon` for an instance without a plan. |
+| - | `0` | The command completed. This includes `--bus` with no instance, `--dir`, `--vars`, and `--horizon` for an instance without a plan, and `--select -m N --kill` when the records arrived and the server has already finished. |
 | `EPERM` | `1` | No command was given (`no argument.`). In `--jsonl` mode, every `error` event ends with this code. |
 | `ENOENT` | `2` | Unknown stream, an instance without a plan for `--select` or `--detail`, an `--adhoc` refusal, or a missing `--reset` file (`cannot open plan file: ...`). |
 | `EINTR` | `4` | Client-side failure: an unknown option or a rejected IPC object (`Std: ...`), invalid configuration, or a receive/render exception. |
@@ -302,10 +319,18 @@ A script should distinguish causes by exit code and read the details from `stder
 | `ENOSR` | `63` | `server did not create the client response queue`: the server refused the subscription or did not create the queue. |
 | `EPROTO` | `71` | A `--reset` refusal (`plan reload refused at ...`) or no valid response to `--hello`. |
 | `ECONNABORTED` | `103` | `server dropped this client: it did not keep up with the stream`: the server is running but dropped a receiver that was too slow. |
-| `ETIMEDOUT` | `110` | The server did not respond in time, or it is running but the stream went silent. The message gives the cause. |
+| `ETIMEDOUT` | `110` | The server did not respond in time, also to `--kill`, or it is running but the stream went silent. The message gives the cause. |
 | `ECANCELED` | `125` | `server is shutting down`: the command coincided with instance shutdown. |
 
-The three causes of silence (no server, a dropped client, and a silent stream) are distinguished only after the client has received at least one record. If it received none, the result is `ENOMSG`. Code `0` after `--kill` does not confirm shutdown: when the response does not arrive in time, only `server not found` appears on `stderr`. [Runtime errors](../../query-execution/runtime-errors.md#xqry-client-errors-and-jsonl-events) lists the causes and corrective actions for each verdict.
+The three causes of silence (no server, a dropped client, and a silent stream) are distinguished only after the client has received at least one record. If it received none, the result is `ENOMSG`. [Runtime errors](../../query-execution/runtime-errors.md#xqry-client-errors-and-jsonl-events) lists the causes and corrective actions for each verdict.
+
+### Exit code after `--kill`
+
+Code `0` means that the server accepted the command and is shutting down. Code `110` means only that there was no confirmation: the server may be hung, killed, or already shutting down. A hung server carries out the pending command once it resumes, so check whether the process is still running before you start it again. If the server was already gone when you ran the command, the code is `10`.
+
+`--select -m N --kill` also returns `0` when the server finished after delivering the records. After `SIGKILL` the server's IPC objects remain, so the client waits for a response and returns `110`.
+
+In releases up to and including 0.1.16, `--kill` returns `0` even without a response and prints only `server not found` to `stderr`. There, `--select -m N --kill` exits with code `4` when the server finished after delivering the records.
 
 ### Argument refusals
 
