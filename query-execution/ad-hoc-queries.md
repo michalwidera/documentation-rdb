@@ -18,7 +18,7 @@ Import rollback covers both a failure returned as a status and an exception duri
 
 If the bus mutex becomes unusable during import rollback, the plan is restored but the new claims cannot be released. They remain claimed until the instance ends; an ERROR log lists the stream names and storage paths with the cause. A refused import does not guarantee restoration of the bus registry in this case.
 
-Before attaching new streams, the server checks the `STORAGE` directory, the [separation of new result files](../query-language-construction/select-command/file-clause.md#one-file-one-owner) from the files of running streams, sources, and the counter, retained descriptors, source existence, kinds and read permissions, and whether output files and applicable `.shadow` files can be opened. A new `SELECT` descriptor must match the plan's schema and must not introduce an unplanned `REF`; its `TYPE` must be supported. The check includes descriptors without `ROTATION` and for `MEMORY`, because import does not delete them. Only new streams are checked. The open check creates no new files; for a missing file, it checks the parent directory. A refusal returns the reason to the client, such as `cannot open output file`, without changing the plan. If the directory becomes unavailable after this check, a later failure to open a POSIX or POSIXSHD accessor, or a DEFAULT/DIRECT segment, is also returned as a refusal: the server rolls back the import and new claims on the bus, stays running, and allows the command to be retried. This handling of late open failures does not cover the `STORAGE GENERIC` profile.
+Before attaching new streams, the server checks the `STORAGE` directory, the [separation of new result files](../query-language-construction/select-command/file-clause.md#one-file-one-owner) from the files of running streams, sources, and the counter, retained descriptors, source existence, kinds and read permissions, and whether output files and applicable `.shadow` files can be opened. A retained descriptor of a new `SELECT` matters only with `ROTATION`, as at plan startup: it must match the query in field types, `STORAGE`, and `RETENTION`, and must not introduce a `REF`. Without `ROTATION` and for `MEMORY`, import deletes the files it finds for the stream, including the descriptor. Only new streams are checked. The open check creates no new files; for a missing file, it checks the parent directory. A refusal returns the reason to the client, such as `cannot open output file`, without changing the plan. If the directory becomes unavailable after this check, a later failure to open a POSIX or POSIXSHD accessor, or a DEFAULT/DIRECT segment, is also returned as a refusal: the server rolls back the import and new claims on the bus, stays running, and allows the command to be retried. This handling of late open failures does not cover the `STORAGE GENERIC` profile.
 
 A generated substrate name colliding with a different program causes a compilation refusal (`Fail local chain compiler:Substrate name '...' denotes two different programs`) without terminating the server. This also applies to ordinary names with underscores, such as `A_B + C` and `A + B_C`. A corrected command can be submitted after refusal; coverage: `it_plan_error_e4-run` and `it_storage_refusal-adhoc`.
 
@@ -76,6 +76,17 @@ The model can accept commands before the zero step, for example with the `--xqry
 
 > **_NOTE:_** This behavior is covered by the `issue227_join_alignment` test (the `adhoc-origin` case).
 
+### Attaching a stream again
+
+A stream attached ad hoc does not belong to the plan file, so startup leaves its files alone. Import handles them when a query creates a stream with the same name again, for example after a restart or `xqry --reset`:
+
+* without `ROTATION`, it deletes the files,
+* with `ROTATION`, it moves them [to an archive](../data-processing-system-architecture/data-storage-format/rotation.md#files-left-by-an-interrupted-session).
+
+In both cases the new stream begins with empty files. To keep the previous result in a plan without `ROTATION`, use a different stream name. A query refused by the checks before attaching does not change any files.
+
+Releases up to and including 0.1.16 leave the files in place and append records to them. A stream that reaches into history, such as `src>2`, then yields only `NULL`.
+
 ### Example
 
 We'll start the example by preparing a simple query:
@@ -92,7 +103,7 @@ We'll save the query file under the name qplan1.rql. For the query to run correc
 $ xretractor qplan1.rql
 ```
 
-Without `ROTATION`, startup removes earlier `SELECT` output files, so an old `str1` schema does not block this example. When `ROTATION` preserves the files, an incompatible descriptor causes a refusal before startup with `descriptor schema mismatch` and the file path. The operator must restore a compatible plan or deliberately remove the stream's file family and start it afresh. Ad hoc import preserves existing files and also refuses an incompatible descriptor.
+Without `ROTATION`, startup removes earlier `SELECT` output files, so an old `str1` schema does not block this example. When `ROTATION` preserves the files, an incompatible descriptor causes a refusal before startup with `descriptor schema mismatch` and the file path. The operator must restore a compatible plan or deliberately remove the stream's file family and start it afresh. Ad hoc import applies [the same rule](#attaching-a-stream-again) to the files of the attached stream.
 
 The xretractor process will begin processing data. At this point, open another terminal and issue the command:
 

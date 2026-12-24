@@ -20,7 +20,7 @@ Every artifact or substrate consists of up to five files - the binary data file,
 
 ## The rotation mechanism
 
-The `ROTATION 'rdb_counter'` directive turns on session-history preservation mode. `PersistentCounter` stores a monotonically increasing session number `N` and reserves the next one at startup. Archiving happens at session **shutdown**: the `storage` destructor renames the `.meta` index and its shadow, and then the accessor's destructor renames the data file and its shadow. All files of session `N` receive the same `.oldN` suffix. At **startup**, `detectStartupState()` archives nothing; it only resets an orphaned index left next to an empty data file. See [File Rotation Mechanism](rotation.md) for details. Without the `ROTATION` directive, artifact files are deleted on every startup.
+The `ROTATION 'rdb_counter'` directive turns on session-history preservation mode. `PersistentCounter` stores a monotonically increasing session number `N` and reserves the next one at startup. Archiving happens at session **shutdown**: the `storage` destructor renames the `.meta` index and its shadow, and then the accessor's destructor renames the data file and its shadow. All files of session `N` receive the same `.oldN` suffix. Files left [by an interrupted session](rotation.md#files-left-by-an-interrupted-session) are archived by the next **start**, before it opens the stores. `detectStartupState()` archives nothing; it only resets an orphaned index left next to an empty data file. See [File Rotation Mechanism](rotation.md) for details. Without the `ROTATION` directive, artifact files are deleted on every startup.
 
 ## The inspection tool `xtrdb -s`
 

@@ -26,7 +26,7 @@ The counter is written through a temporary file: its contents are synchronized w
 
 ## Changing field types with retained files
 
-The `.desc` file gets no `.old<N>` suffix: one file describes the working store and all archives of the stream. With `ROTATION`, a `SELECT` stream must therefore have the same field types, sizes, and order as the retained `.desc`. Only field names may change. Any other difference causes the refusal `descriptor schema mismatch` at startup with code `71`, and the files stay unchanged.
+The `.desc` file gets no `.old<N>` suffix: one file describes the working store and all archives of the stream. With `ROTATION`, a `SELECT` stream must therefore have the same field types, sizes, and order as the retained `.desc`. Only field names may change. Any other difference causes the refusal `descriptor schema mismatch` at startup with code `71`, and the files stay unchanged. An ad hoc query is refused in the same way; `xqry` then returns code `2`.
 
 The refusal also covers the `.desc` of a `SELECT` stream with a numeric array field, such as `INTEGER a[3]`, written by releases up to and including 0.1.8. Newer releases write a separate field for each element.
 
@@ -65,6 +65,19 @@ _Fig. 25. File rotation sequence - session start and stop_
 `storage::~storage()` calls `metaData::rotate(N, false)`: it flushes the pending RLE entry, archives the index, and detaches it from the file without creating a new active `.meta`. The `storageShadow` variant first archives an existing `.meta.shadow`. The accessor destructor then rotates the data and its shadow. Files with the same number belong to the same session and allow its values and `NULL` bits to be reconstructed.
 
 If startup finds empty data but a nonempty index left by an older engine, `detectStartupState()` resets the orphaned index. It does not assign it the current session number. This also happens when gap detection is disabled. Shutdown archiving is not a transaction over the entire file family; interrupting the process during renames can leave an incomplete set.
+
+## Files left by an interrupted session
+
+A normal shutdown archives the session's files itself. After `kill -9`, a power loss, or adding `ROTATION` to a plan that previously ran without it, the files keep their working names. The next start archives them before opening the stores, so the new session begins with empty files and no archive mixes data from two sessions.
+
+* The archive gets the number of the interrupted session, one less than the value stored in the counter file.
+* If the counter has not assigned a number yet, or an archive of any of these files already has that number, the engine reserves the first free one. It never overwrites existing archives.
+* The data, `.meta`, their `.shadow` files, and retention segments are archived. `.desc` stays.
+* Files of in-memory streams (`VOLATILE` and `STORAGE MEMORY`) are deleted.
+
+The same rule applies to `xqry --reset` and to a stream [attached ad hoc](../../query-execution/ad-hoc-queries.md#attaching-a-stream-again).
+
+Releases up to and including 0.1.16 append new records to the files they find. The archive then contains data from two sessions, and a stream that reaches into history, such as `src>2`, yields only `NULL`.
 
 ## Rotation failures and archive durability
 
