@@ -2,7 +2,7 @@
 
 ## Installing a release on Linux
 
-[Release 0.1.16](https://github.com/michalwidera/retractordb/releases/tag/v0.1.16) provides portable archives for x86-64 and ARM64 (AArch64) and a DEB package for x86-64 (`amd64`). Each package includes `xretractor`, `xqry`, `xtrdb`, and [`rql2svg`](../appendices/command-line-options/rql2svg.md), a new tool for drawing RQL query plans as SVG files.
+[Release 0.1.17](https://github.com/michalwidera/retractordb/releases/tag/v0.1.17) provides portable archives for x86-64 and ARM64 (AArch64) and a DEB package for x86-64 (`amd64`). Each package includes `xretractor`, `xqry`, `xtrdb`, and [`rql2svg`](../appendices/command-line-options/rql2svg.md), a new tool for drawing RQL query plans as SVG files.
 
 The installer requires Bash, `curl`, `python3`, and `sha256sum`. It detects x86-64 and AArch64, selects a `retractordb-<version>-linux-<architecture>-portable.tar.gz` archive, and verifies its SHA-256 against the GitHub release asset's `digest` field. Before installation it checks the archive contents, ELF architecture, and whether each program in the package can run. A system with an incompatible `glibc` or `libstdc++`, a musl-based distribution, or 32-bit ARM may require a separate source build.
 
@@ -25,7 +25,7 @@ To review the script before installing a specific version, download it to the cu
 ```bash
 curl -fsSLO https://retractordb.com/install.sh
 less install.sh
-bash install.sh install --version 0.1.16 --user
+bash install.sh install --version 0.1.17 --user
 ```
 
 ## System installation and the systemd service
@@ -51,10 +51,10 @@ Ways to deliver a plan to a running service are described in the [xretractor opt
 
 Stop running instances before updating their binaries. Versions using different bus layouts have separate registries and do not provide shared collision checks for stream names or storage paths. The current layout is described in [Multiple Instances and the Bus](../data-processing-system-architecture/multiple-instances-and-bus.md).
 
-To upgrade a user installation to version 0.1.16 and check the links to all four programs, run the following commands. Omit `--version 0.1.16` to select the latest compatible stable release.
+To upgrade a user installation to version 0.1.17 and check the links to all four programs, run the following commands. Omit `--version 0.1.17` to select the latest compatible stable release.
 
 ```bash
-curl -fsSL https://retractordb.com/install.sh | bash -s -- upgrade --version 0.1.16 --user
+curl -fsSL https://retractordb.com/install.sh | bash -s -- upgrade --version 0.1.17 --user
 curl -fsSL https://retractordb.com/install.sh | bash -s -- status --user
 ```
 
@@ -72,10 +72,10 @@ An upgrade restarts the managed systemd service with the new binary. `uninstall`
 
 ## DEB package
 
-On Debian or Ubuntu for x86-64, download [`retractordb-0.1.16-Linux.deb`](https://github.com/michalwidera/retractordb/releases/download/v0.1.16/retractordb-0.1.16-Linux.deb). Run the following command in the download directory. On ARM64, use the portable archive described above.
+On Debian or Ubuntu for x86-64, download [`retractordb-0.1.17-Linux.deb`](https://github.com/michalwidera/retractordb/releases/download/v0.1.17/retractordb-0.1.17-Linux.deb). Run the following command in the download directory. On ARM64, use the portable archive described above.
 
 ```bash
-sudo apt install ./retractordb-0.1.16-Linux.deb
+sudo apt install ./retractordb-0.1.17-Linux.deb
 ```
 
 The package installs programs in `/usr/bin`, prepares configuration, and enables the service for the next system boot. To start it immediately:
@@ -96,7 +96,7 @@ xtrdb -h
 rql2svg --version
 ```
 
-In release 0.1.16 the last command prints `rql2svg 0.1.16`. For the manual, see `rql2svg/README.md`. Third-party notices are in `THIRD-PARTY-NOTICES.md`. Both paths are relative to `share/doc/retractordb/` in the portable archive or `/usr/share/doc/retractordb/` after DEB installation.
+In release 0.1.17 the last command prints `rql2svg 0.1.17`. For the manual, see `rql2svg/README.md`. Third-party notices are in `THIRD-PARTY-NOTICES.md`. Both paths are relative to `share/doc/retractordb/` in the portable archive or `/usr/share/doc/retractordb/` after DEB installation.
 
 `--build-info` shows the binary's optimizer flags without starting the engine. It does not replace testing your own plan. After installation, also check `command -v xretractor` to confirm that `PATH` selects the intended installation.
 
