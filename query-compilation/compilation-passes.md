@@ -193,6 +193,8 @@ Applies `[storage] default_retention` to `DEFAULT` and `DIRECT` streams without 
 
 Unconditionally restores final producer–consumer order. This is part of execution correctness, not presentation: a `#` result has a smaller interval than its inputs, so earlier interval sorting can place the consumer before its producers.
 
+The order of nodes that do not depend on each other comes from the earlier sort by interval and name. The same plan therefore has the same `xretractor -c` listing and the same processing order within a slot on every platform, and rearranging the queries in the file does not change them. In releases up to and including 0.1.17, the order of nodes with equal intervals could depend on the order of queries in the file and, in larger plans, also on the standard library used to build the engine.
+
 Plan-rewriting passes are additionally wrapped in `verifyUserFieldNamesPreserved()`. Optimization may change or remove internal substrates, but it cannot change field names of a public stream, because those names enter the observable `.desc` descriptor.
 
 

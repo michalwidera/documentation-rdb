@@ -18,7 +18,7 @@ A `SELECT` can refer to a stream defined later by `DECLARE` or `SELECT` because 
 
 The parser appends one element to `qTree` (a `std::vector<query>`) for each `DECLARE`, `SELECT`, and configuration directive, in file order. It assigns internal identifiers to directives. The `xretractor -c` listing shows `:STORAGE` with a trailing slash on the path, `:SUBSTRAT`, `:ROTATION`, and `:DEFAULT` with value `VOLATILE`. A `SELECT` element holds the field schema, field stack programs, and the `FROM` program identifying its inputs. Only `DECLARE` intervals are known at this point. The compiler determines the intervals of `SELECT` results. A `STREAM name[N]` generator template occupies one element. The parser expands `LET` constants without adding nodes, stores `VAR` variables in a separate table in `qTree`, and appends each `RULE` to its stream's rule list.
 
-The order of the vector changes during compilation: `expandSchemaWildcards` sorts it topologically before expanding schemas, and interval resolution sorts it by delta. The final sort restores topological order (producer before consumer).
+The order of the vector changes during compilation: `expandSchemaWildcards` sorts it topologically before expanding schemas, and interval resolution sorts it by delta, with equal deltas ordered by stream name. The final sort restores topological order (producer before consumer).
 
 ### Compilation stages
 

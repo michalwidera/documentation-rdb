@@ -25,7 +25,7 @@ loop:
     if resolvedThisPass == 0: error (cycle in the graph)
 ```
 
-The `qTree::sort()` call orders nodes by interval, not topologically. A producer therefore need not precede its consumer. An interval determined earlier in the same round is immediately available to subsequent queries.
+The `qTree::sort()` call orders nodes by interval, not topologically. A producer therefore need not precede its consumer. Nodes with equal intervals are ordered by name, compared byte by byte, so the visit order is the same on every platform and does not depend on the order of queries in the file. An interval determined earlier in the same round is immediately available to subsequent queries.
 
 In a valid acyclic graph, every round that starts with unresolved nodes resolves at least one of them: those nodes include one whose sources are all already resolved. Known intervals remain known, so the number of unresolved nodes decreases. If unresolved nodes remain after a round but `resolvedThisPass == 0`, there is a cycle - see [Loop Detection](loop-detection.md). An invalid operator argument or an out-of-range result causes a separate compilation refusal.
 
@@ -119,6 +119,6 @@ SELECT str1[0] STREAM str1 FROM core0
 SELECT str2[0] STREAM str2 FROM str1
 ```
 
-Both output streams have an interval of `1/10`. If `str1` is visited before `str2` in a round, both intervals can be determined in that same round. If the order is reversed, `str2` waits until the next round because `str1`'s interval was not yet known when `str2` was visited.
+Both output streams have an interval of `1/10`. Until they are resolved, their interval in the plan is zero, so the name decides the visit order: `str1` comes before `str2`, and both intervals are determined in the same round. If the producer's name sorted after the consumer's, the consumer would wait until the next round, because the producer's interval would not yet be known when the consumer was visited.
 
 Iteration makes the result independent of the visit order after sorting by interval. The order of queries in the file does not dictate their resolution order. If this stage processed the graph in a true topological order, the entire valid dependency chain could be resolved in one traversal.
