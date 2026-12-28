@@ -70,16 +70,61 @@ Eight records produce eight slots and logical time 4 at interval 1/2. Records, a
 | `record(stream, index)` | One copied record; negative indices count from the end |
 | `rows(stream, first=None, count=None)` | Iterator of copied records, starting at the oldest retained record by default |
 | `close()`, `with Engine() as engine` | Closes the plan and releases resources; ordinary close is idempotent |
+| `compile(inputs=)`, `push()`, `close_input()`, `run(feed=)`, `pending_inputs`, `input_dtype()` | In releases after 0.1.17: [records from Python](#records-from-python) |
 
 The default `until_eof=True` forces `ONESHOT` on declared sources without `LOOP`. After the slot in which the first such source runs dry, `end_of_input` becomes `True` and the next `step()` returns `None`. A source with [`LOOP`](../query-language-construction/declare-command-read-options.md#loop) keeps wrapping even with `until_eof=True`. If all sources loop, use a budget such as `run(slots=8)`, interrupt execution, or let the plan reach its time horizon.
 
-With `until_eof=False`, files wrap unless they explicitly specify `ONESHOT`, which yields `None`/`NULL` after EOF. In either case, EOF neither sets `end_of_input` nor ends `run()`. `Engine.compile()` rejects `DEVICE` sources with `CompileError`. A slot can produce different record counts for different streams because intervals and startup delays vary.
+With `until_eof=False`, files wrap unless they explicitly specify `ONESHOT`, which yields `None`/`NULL` after EOF. In either case, EOF neither sets `end_of_input` nor ends `run()`. `Engine.compile()` rejects `DEVICE` sources with `CompileError`, unless the stream takes [records from Python](#records-from-python). A slot can produce different record counts for different streams because intervals and startup delays vary.
 
 A failed recompilation also closes the previous plan; refusal does not restore it. After K2/K3, fix the request and compile again. Failure inside a slot latches `failed`; subsequent `step()` repeats the failure class until recompilation. Existing results can remain readable after K4. K1 additionally taints the module until interpreter restart.
 
 Compilation, stepping, running and record reads release the GIL. `run()` checks Python signals approximately every 50 ms between slots, allowing `KeyboardInterrupt`; this is not a maximum interruption delay for a long slot. Diagnostics reach `logging.getLogger("retractordb")`.
 
 An exception from a custom `logging` handler is reported through `sys.unraisablehook`; it does not replace the original compilation error or, by itself, taint the module. `test_logging_handler_failure_preserves_the_plan_error_and_next_compile` checks that the plan can be corrected and run again after this event.
+
+## Records from Python
+
+In releases after 0.1.17, a plan can take its input records from Python instead of a file or device. `compile(rql, inputs=[...])` names the declared streams that Python feeds. The plan text stays as the service runs it. The engine neither opens nor checks the source that the plan gives for such a stream, so a notebook can also run a plan with a `DEVICE` source.
+
+```python
+import numpy as np
+import retractordb as rdb
+
+PLAN = """
+DECLARE a INTEGER STREAM src, 1/2 DEVICE '/dev/ttyUSB0'
+SELECT a*2 STREAM dst FROM src
+"""
+
+with rdb.Engine() as engine:
+    engine.compile(PLAN, inputs=["src"])
+    engine.push("src", [10, 20, 30])
+    engine.close_input("src")
+    assert engine.run() == 3
+    assert [row[0] for row in engine.rows("dst")] == [20, 40, 60]
+
+    samples = np.arange(100_000, dtype="int32")
+    engine.compile(PLAN, inputs=["src"])
+    assert engine.run(feed={"src": samples}) == 100_000
+```
+
+| Call | Contract |
+| --- | --- |
+| `compile(rql, until_eof=True, *, inputs=(), input_limit_bytes=...)` | `inputs` accepts declared streams only; any other name raises `ConfigError`. `LOOP`, `HOLD` and `DISPOSABLE` on such a stream raise `CompileError`. `input_limit_bytes` bounds the queue of each input, 64 MiB by default |
+| `push(stream, block, *, nulls=None, nan_as_null=False)` | Copies the whole block into the queue or nothing; a block that does not fit raises `InputFull` |
+| `close_input(stream)` | Ends the input. Queued records are still processed, while the rest of the `feed` data is dropped |
+| `run(slots=None, *, feed=None)` | `feed` maps inputs to their data: one block, as in `push()`, or an iterator of blocks |
+| `pending_inputs` | Inputs whose records the next slot waits for |
+| `input_dtype(stream)` | The packed NumPy dtype of one input record |
+
+The same records give the same results, `slots_done`, `time` and `end_of_input` whether Python supplies them or `BINFILE` reads them from a file. How they are cut into blocks does not matter. Record `k` of a stream with interval D belongs to the slot at time `(k+1)*D`, as record `k` of a file does. There are two differences. With `until_eof=True`, a Python input without any record runs no slot, while an empty file runs one, with a NULL record. For the declaration itself, `record_count()` gives the number of consumed records with a Python input and one more with a file, because a file is read ahead. The descriptor of a declaration fed from Python has `TYPE HOST`.
+
+A slot whose record is missing does not run: `step()` raises `InputPending`, and `run()` returns the number of slots it executed. The time, the results and `failed` stay unchanged, and the same slot runs after `push()`. `None` from `step()` still means only the end of input. With `until_eof=True`, a slot waits as long as the queue of any open input is empty, including a slower one that has no record in this slot. With `until_eof=False`, it waits only for the records it consumes, and a closed input keeps giving NULL records, so pass `slots` in that case.
+
+Use `run(feed=...)` for large arrays and generators. A block larger than the queue enters it in parts, and the engine asks for the next block only when the slots have used up the previous ones, so an iterator can be endless. The end of the data closes the input. Data beyond `slots` stays with the plan, and the next `run()` or `step()` goes on with it; until then, `push()` to that stream raises `ConfigError`. An exception from the iterator or a refused block reaches the caller and ends that `feed`, and the input stays open.
+
+A block is a 1-D array for a stream with one scalar field, a `(records, values)` array for numeric fields, or a structured array or a mapping of columns with exactly the fields of the stream. An integer field takes only integers within its range, and `STRING[N]` takes text of up to N bytes. A block that does not match raises `ConfigError` and leaves the queue unchanged. NULL is explicit: a `numpy.ma` mask or, in `push()`, the `nulls` argument. A masked array element makes the whole field NULL. NaN stays NaN unless `push()` gets `nan_as_null=True`.
+
+Wheels from releases after 0.1.17 always have this feature; a local module has it only when built with `-DRDB_HOST_INPUT=ON` ([building the library](../system-installation/python-build.md#module-from-a-build-tree)). `retractordb._core.HOST_INPUT` reports the variant; without the option, `compile(inputs=...)` raises `ConfigError` naming it. The [`j6_push.ipynb`](https://github.com/michalwidera/retractordb/blob/master/api/python/notebooks/j6_push.ipynb) notebook shows the individual steps.
 
 ## Storage directory and offline access
 
@@ -126,6 +171,8 @@ RetractorDBError
 +-- InternalError
 +-- NoSuchStream
 +-- StorageError
++-- InputPending
++-- InputFull
 ```
 
 | Class | Python result | State afterwards |
@@ -140,7 +187,9 @@ RetractorDBError
 
 `IOError.errno` preserves a system code or uses EIO when no code is available; `filename` is set when the call accepts a path argument. Otherwise the path can be in the message. Field/stream names, indices, array conversion and signatures can raise standard `KeyError`, `IndexError`, `ValueError` or `TypeError`; not every exception derives from `RetractorDBError`.
 
-The core returns recoverable errors as `rdb::Result<T>`; the binding translates the Error category into the Python exception classes above. Descriptor-read I/O failures give `IOError` with the original `errno`, rather than `CorruptDescriptor`, which describes invalid contents. An unexpected C++ exception escaping a core call, such as `bad_alloc` or `length_error`, gives `InternalError` and taints the module. Do not catch `InternalError` intending to continue computation in the same kernel.
+`InputPending` and `InputFull` (in releases after 0.1.17) do not report a failure. The first says that the slot waits for a [record from Python](#records-from-python), the second that a block does not fit in the queue. The plan, the queue and `failed` stay unchanged.
+
+The core returns recoverable errors as `rdb::Result<T>`; the binding translates the Error category into the Python exception classes above. Descriptor-read I/O failures give `IOError` with the original `errno`, rather than `CorruptDescriptor`, which describes invalid contents. An unexpected C++ exception escaping a core call, such as `bad_alloc` or `length_error`, gives `InternalError` and taints the module. Running out of memory in `push()` is the exception: it raises `MemoryError`, and the module stays usable. Do not catch `InternalError` intending to continue computation in the same kernel.
 
 `rdb::fatal()` and `RDB_ASSERT` invoke a separate process handler that never returns. Its default action terminates the host through `abort` (SIGABRT), including a Jupyter kernel; the binding does not turn this path into a Python exception. `xretractor` installs its own handler, exiting with code 1 and cleaning up IPC. The handler is a policy for the whole process, rather than one Engine. `RDB_NOEXCEPT_CHECK=OFF` does not change this behavior. Failures inside `noexcept` or during destruction also have no general interpreter-survival guarantee.
 
@@ -169,7 +218,7 @@ CPU/DLPack does not pin engine buffers or provide pinned host memory for CUDA. C
 
 ## Embedded-plan limits
 
-`compile()` refuses DUMP, SYSTEM, the `ROTATION` directive (identified as `:ROTATION` in the diagnostic) and DEVICE sources as `CompileError`: they require service state or execution phases that Engine lacks. A missing input gives the `IOError` described above. Python push ingest and mobile targets are unavailable. The complete service and its configuration remain the responsibility of `xretractor`.
+`compile()` refuses DUMP, SYSTEM, the `ROTATION` directive (identified as `:ROTATION` in the diagnostic) and DEVICE sources, except for streams named in [`inputs`](#records-from-python), as `CompileError`: they require service state or execution phases that Engine lacks. A missing input gives the `IOError` described above. Mobile targets are unavailable. The complete service and its configuration remain the responsibility of `xretractor`.
 
 The embedded engine uses the same [timeline horizon](../query-execution/query-tree-traversal-algorithm.md#timeline-horizon). Attempting a slot past the horizon raises `ConfigError` and sets `failed`. Automatic epoch restart is an `xretractor` option.
 
@@ -178,6 +227,7 @@ The embedded engine uses the same [timeline horizon](../query-execution/query-tr
 | Area | Code-repository sources | Tests in `api/python/tests` |
 | --- | --- | --- |
 | Plan, EOF, recompilation and directory | `src/embed/engine.cc`, `storageGuard.cc`, `src/python/module.cpp` | `test_engine.py`, C++ `ut_embedEngine` |
+| Records from Python | `src/rdb/lib/facchost.cc`, `src/embed/engine.cc`, `retractordb/engine.py`, `retractordb/records.py` | `test_push.py`, C++ `ut_facchost`, `ut_embedEngine` |
 | Descriptors and offline reads | `src/python/module.cpp`, `src/rdb/lib/descriptor.cc` | `test_descriptor.py`, `test_storage.py` |
 | K1-K7 and reuse | `src/include/rdb/error.hpp`, `src/rdb/lib/error.cc`, `src/include/fatalError.hpp`, `src/python/module.cpp` | `test_error_classes.py`, `test_fatal_paths.py`, `test_reentry.py` |
 | Copies, windows and devices | `retractordb/engine.py`, `retractordb/torch.py`, `src/python/module.cpp` | `test_window.py` |

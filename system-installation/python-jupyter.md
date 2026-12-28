@@ -61,7 +61,7 @@ The kernel and extension must use compatible Python versions. You can explicitly
 .venv-rdb/bin/jupyter lab
 ```
 
-Select "RetractorDB wheel" in Jupyter. This registration intentionally changes user configuration; the local profile script below keeps its kernel inside the venv rather than registering it globally. The code repository's notebooks are [`j0_storage.ipynb`](https://github.com/michalwidera/retractordb/blob/v0.1.17/api/python/notebooks/j0_storage.ipynb), [`j1_engine.ipynb`](https://github.com/michalwidera/retractordb/blob/v0.1.17/api/python/notebooks/j1_engine.ipynb), and [`colab_quickstart.ipynb`](https://github.com/michalwidera/retractordb/blob/v0.1.17/api/python/notebooks/colab_quickstart.ipynb).
+Select "RetractorDB wheel" in Jupyter. This registration intentionally changes user configuration; the local profile script below keeps its kernel inside the venv rather than registering it globally. The code repository's notebooks are [`j0_storage.ipynb`](https://github.com/michalwidera/retractordb/blob/v0.1.17/api/python/notebooks/j0_storage.ipynb), [`j1_engine.ipynb`](https://github.com/michalwidera/retractordb/blob/v0.1.17/api/python/notebooks/j1_engine.ipynb), and [`colab_quickstart.ipynb`](https://github.com/michalwidera/retractordb/blob/v0.1.17/api/python/notebooks/colab_quickstart.ipynb). A fourth, [`j6_push.ipynb`](https://github.com/michalwidera/retractordb/blob/master/api/python/notebooks/j6_push.ipynb), shows [records supplied from Python](../appendices/python-jupyter-api.md#records-from-python) and needs a release after 0.1.17.
 
 ## Google Colab
 

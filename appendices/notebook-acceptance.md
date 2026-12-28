@@ -2,21 +2,24 @@
 
 ## Notebooks and their smoke test
 
-Three notebooks use the current RQL syntax and exception hierarchy ([errors](python-jupyter-api.md#errors)). All committed cell outputs are empty.
+Four notebooks use the current RQL syntax and exception hierarchy ([errors](python-jupyter-api.md#errors)). All committed cell outputs are empty.
 
 | Notebook in `api/python/notebooks/` | Flow |
 |---|---|
 | `j0_storage.ipynb` | descriptor, copied storage, NULL values, negative indexing and `CorruptDescriptor` with a usable kernel afterwards |
 | `j1_engine.ipynb` | `TEXTFILE`, compile/step/run, records, NumPy/DLPack windows, plan refusals and recompilation |
+| `j6_push.ipynb` | [records from Python](python-jupyter-api.md#records-from-python): `push()`, `run(feed=)`, step-by-step work, NULL and NaN, refusals and the same result files as with `BINFILE` |
 | `colab_quickstart.ipynb` | wheel install, noisy signal from `TEXTFILE`, `AVG(v:100)`, windows and a PyTorch training loop |
 
 The Colab notebook asserts the moving average against NumPy before importing PyTorch, and again after training. Without torch it still checks the signal and windows, then records that ML was skipped. With torch it trains on CUDA when available, otherwise CPU. T4 uses fp16 and GradScaler; GPUs with native bf16 support, such as L4/A100, use bf16. CUDA epoch losses are checked against a CPU model with the same initialization and batches (`rtol=0.05`, `atol=0.002`). The notebook uses the existing `StreamDataset` API with `num_workers=0`.
 
 The first cell accepts `WHEEL` as a local path/glob or a direct HTTPS wheel URL, and `SOURCE_COMMIT` as the full source SHA from the wheel build log. Upload a wheel through Colab's Files panel, or edit those two values. The smoke script supplies `RDB_WHEEL` and `RDB_SOURCE_COMMIT`. Installation uses the kernel's interpreter and `--no-deps`; before/after NumPy and PyTorch versions must match. Installation, download (if any) and import have separate timers. No elapsed-time threshold is a pass/fail condition. The final cell writes `rdb-acceptance.json`.
 
-For local work, `RDB_PYTHON_MODULE_DIR` selects the built package root ([Python build](../system-installation/python-build.md)) in all three notebooks; the interpreter must match the extension. Without it, `j0` and `j1` take the first `build/*/python` with an extension in sorted order. Open them from `api/python/notebooks`, or set `RDB_REPO_DIR` to the checkout root. The smoke script sets this variable even in a container with a read-only checkout. `j0` copies only data, descriptor and metadata fixtures, omitting the shadow update that would replace the first record.
+For local work, `RDB_PYTHON_MODULE_DIR` selects the built package root ([Python build](../system-installation/python-build.md)) in all four notebooks; the interpreter must match the extension. Without it, `j0`, `j1` and `j6` take the first `build/*/python` with an extension in sorted order. Open them from `api/python/notebooks`, or set `RDB_REPO_DIR` to the checkout root. The smoke script sets this variable even in a container with a read-only checkout. `j0` copies only data, descriptor and metadata fixtures, omitting the shadow update that would replace the first record.
 
-`docker/wheel/notebook-smoke.sh` executes all three notebooks with `nbclient`, each in a separate kernel registered for the selected interpreter. It validates their JSON, rejects deprecated RQL forms, fails on cell errors and checks the selected `_core` path in every notebook. `pip freeze --all` must change only by adding `retractordb`. Results include Python/NumPy/PyTorch versions, wheel filename, source SHA (supplied from the build log), wheel SHA-256, installation/import times, cell times, NumPy checks and epoch measurements. Windows/s and mean step time include the DataLoader, device transfer and optimizer; engine advancement and CPU-reference training are timed separately. The first epoch includes warm-up. These measurements describe this demonstration, not general engine performance.
+`docker/wheel/notebook-smoke.sh` executes all four notebooks with `nbclient`, each in a separate kernel registered for the selected interpreter. It validates their JSON, rejects deprecated RQL forms, fails on cell errors and checks the selected `_core` path in every notebook. `pip freeze --all` must change only by adding `retractordb`. Results include Python/NumPy/PyTorch versions, wheel filename, source SHA (supplied from the build log), wheel SHA-256, installation/import times, cell times, NumPy checks and epoch measurements. Windows/s and mean step time include the DataLoader, device transfer and optimizer; engine advancement and CPU-reference training are timed separately. The first epoch includes warm-up. These measurements describe this demonstration, not general engine performance.
+
+`j6_push` needs an engine built with `RDB_HOST_INPUT=ON`. A wheel without this option fails the check. With a local module that lacks it, the script skips the notebook, prints the reason and ends with `3/4 notebooks`. Wheels up to and including release 0.1.17 do not have the option, so check them with the script from their release tag, which runs three notebooks.
 
 The wheel profile creates a clean Python 3.12 venv using the versions in `scripts/notebook-versions.sh`. The default torch is the CPU build. These fixed local dependencies do not declare Colab's current runtime versions. An explicit `--without-torch` profile omits torch and checks that ML was skipped successfully. Use separate output directories; executed notebooks and `acceptance.json` remain there after the temporary venv is removed. Without `--output-dir`, the script prints a retained temporary results directory.
 
@@ -58,7 +61,7 @@ This protocol covers a ready wheel from a file or direct HTTPS URL. A container 
 
 1. Build the Linux x86_64 wheel from the intended source revision using `docker/wheel/build-wheels.sh x86_64`. Keep its full source SHA and build log. Record any uncommitted changes that affect the wheel; rebuild from the reviewed commit before distribution. Use the repaired cp312-abi3 wheel for Python 3.12+.
 2. Record its filename and `sha256sum build/wheelhouse/<wheel-name>.whl`. Use that same wheel for the container and Colab acceptance, not an older file with the same version and filename.
-3. Run both installed-wheel container profiles from [the manual release check](#manual-release-check). Preserve each `acceptance.json` and the three executed notebooks. Require `notebook-smoke: OK - 3/3 notebooks`; the profile without torch must record `training.status = skipped` and successful NumPy assertions. The default profile must record successful CPU training. Compare wheel SHA-256 with step 2.
+3. Run both installed-wheel container profiles from [the manual release check](#manual-release-check). Preserve each `acceptance.json` and the four executed notebooks. Require `notebook-smoke: OK - 4/4 notebooks`; the profile without torch must record `training.status = skipped` and successful NumPy assertions. The default profile must record successful CPU training. Compare wheel SHA-256 with step 2.
 
 ## Real Colab: CPU, then GPU
 
