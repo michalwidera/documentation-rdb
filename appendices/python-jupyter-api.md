@@ -212,9 +212,69 @@ Invalid input should not reach the fatal path: for example, the compiler refuses
 
 `retractordb.torch.as_tensor(window, device="cpu")` shares CPU memory; an explicitly requested other device transfers and copies. `StreamDataset(engine, stream, fields=..., window=..., stride=1, dtype=torch.float32, device="cpu")` yields `(size, values)` items. Each iteration reads current results, so new slots can add windows to a later epoch.
 
-Use `DataLoader(..., num_workers=0)`. A worker refuses before accessing the engine; neither `fork` nor creating Engine in a worker initializer belongs to this dataset contract. Serialize all calls on one instance, including reads, getters, `compile()` and `close()` during `run()`. The GIL does not protect engine state; concurrent compilation or execution of separate engines has no general thread-safety guarantee.
+With `StreamDataset`, use `DataLoader(..., num_workers=0)`. A worker refuses before accessing the engine; neither `fork` nor creating Engine in a worker initializer belongs to this dataset contract. Serialize all calls on one instance, including reads, getters, `compile()` and `close()` during `run()`. The GIL does not protect engine state; concurrent compilation or execution of separate engines has no general thread-safety guarantee.
 
-CPU/DLPack does not pin engine buffers or provide pinned host memory for CUDA. CUDA transfer is a separate operation. MPS rejects float64 before transfer; choose float32. The CPU guard test is not MPS hardware acceptance. The #448 Colab T4 demonstration uses CUDA, fp16 and GradScaler; it does not establish all-device support. DeviceWindowLoader and MPS acceptance remain optional follow-up tasks.
+CPU/DLPack does not pin engine buffers or provide pinned host memory for CUDA. CUDA transfer is a separate operation. MPS rejects float64 before transfer; choose float32. The CPU guard test is not MPS hardware acceptance. The #448 Colab T4 demonstration uses CUDA, fp16 and GradScaler; it does not establish all-device support.
+
+### Windows assembled on the device
+
+In releases after 0.1.17, `retractordb.torch.DeviceWindowLoader` moves the stream's records to the device once and assembles batches of windows there. `StreamDataset` builds every window in host memory in each epoch, so its transfer and memory grow with the number and length of the windows. Here they grow only with the number of records. The windows equal those of `Engine.window()` for the same records, and with `shuffle=False` they also come in the same order.
+
+```python
+import numpy as np
+import torch
+import retractordb as rdb
+from retractordb.torch import DeviceWindowLoader
+
+samples = np.sin(np.arange(1500) / 10).astype("float32")
+
+with rdb.Engine() as engine:
+    engine.compile("""
+        DECLARE x FLOAT STREAM src, 1/100 TEXTFILE 'x.txt'
+        SELECT x*2 STREAM dst FROM src
+    """, inputs=["src"])
+    engine.push("src", samples[:1000])
+    engine.run()
+
+    loader = DeviceWindowLoader(engine, "dst", fields=["dst_0"], window=64, batch_size=32)
+    model = torch.nn.Linear(63, 1).to(loader.device)
+    optimizer = torch.optim.SGD(model.parameters(), lr=0.01)
+    for epoch in range(2):
+        for batch in loader:  # (up to 32 windows, 64 records, 1 value) on loader.device
+            optimizer.zero_grad()
+            loss = torch.nn.functional.mse_loss(model(batch[:, :-1, 0]), batch[:, -1])
+            loss.backward()
+            optimizer.step()
+        if epoch == 0:
+            engine.push("src", samples[1000:])
+            engine.run()
+            assert loader.refresh() == 500
+    assert loader.record_count == 1500 and loader.window_count == 1437
+```
+
+| API element | Contract |
+| --- | --- |
+| `DeviceWindowLoader(engine, stream, *, fields, window, stride=1, batch_size=256, device=None, dtype=torch.float32, shuffle=True, generator=None, drop_last=False, max_records=None)` | Reads the records the stream holds at that moment. `device=None` selects the available accelerator, or the CPU without one; it needs torch 2.6 or newer, so name the device on older versions |
+| `for batch in loader`, `len(loader)` | Batches `(windows, window, values)` on the device, and their number. Iterate over the loader directly, without `DataLoader` |
+| `refresh()` | Reads the records that arrived since the last read and returns their number. Apart from creating the loader, it is the only call that reaches the engine |
+| `first_record`, `record_count`, `window_count` | Index of the oldest record on the device, the number of records and the number of windows |
+| `transferred_bytes` | Bytes sent from the host to the device since the loader was created |
+
+An epoch covers the records present at `iter()`, so a `refresh()` during it shows only in the next one. A batch is a copy and may be modified. With fewer records than `window`, an epoch has no batches; this is not an error. Shuffling happens on the device; to repeat it, pass a `generator` created on the same device.
+
+Records already read stay on the device even after the stream has dropped them. `max_records` keeps only the newest ones and cuts off a multiple of `stride`, so the remaining windows do not shift. The device block may take twice the space its records need. If the stream has dropped records that the loader had not read yet, `refresh()` raises `RetentionGap` (a subclass of `IndexError`) and changes nothing. Windows never span such a gap; a new loader starts from the oldest retained record.
+
+> **⚠️ Warning**
+>
+> A loader belongs to one plan: create a new one after every `compile()`. `refresh()` refuses (`IndexError`) only when the new plan has fewer records than the loader has already read. Otherwise the old records stay in the loader without any error, alone or together with the new ones ([#729](https://github.com/michalwidera/retractordb/issues/729)).
+
+| Device | Behavior |
+| --- | --- |
+| CUDA | Records pass through a reused buffer in pinned host memory and are copied on a separate CUDA stream, so a copy does not wait for training that is already queued |
+| MPS | No memory pinning. `float64` raises `ValueError` before anything reaches the device; use `float32`. If the model uses an operation that MPS lacks, set `PYTORCH_ENABLE_MPS_FALLBACK=1` |
+| CPU | The same class and the same results, without an accelerator |
+
+`refresh()` follows the same threading rules as other engine calls: call it in the thread that drives the `Engine`. In a `DataLoader` worker it is refused with `ValueError`. To compare both paths on your own device, run [`bench_feed.py`](https://github.com/michalwidera/retractordb/blob/master/api/python/benchmarks/bench_feed.py); [#723](https://github.com/michalwidera/retractordb/pull/723) describes the trials on CUDA and MPS.
 
 ## Embedded-plan limits
 
@@ -230,7 +290,7 @@ The embedded engine uses the same [timeline horizon](../query-execution/query-tr
 | Records from Python | `src/rdb/lib/facchost.cc`, `src/embed/engine.cc`, `retractordb/engine.py`, `retractordb/records.py` | `test_push.py`, C++ `ut_facchost`, `ut_embedEngine` |
 | Descriptors and offline reads | `src/python/module.cpp`, `src/rdb/lib/descriptor.cc` | `test_descriptor.py`, `test_storage.py` |
 | K1-K7 and reuse | `src/include/rdb/error.hpp`, `src/rdb/lib/error.cc`, `src/include/fatalError.hpp`, `src/python/module.cpp` | `test_error_classes.py`, `test_fatal_paths.py`, `test_reentry.py` |
-| Copies, windows and devices | `retractordb/engine.py`, `retractordb/torch.py`, `src/python/module.cpp` | `test_window.py` |
+| Copies, windows and devices | `retractordb/engine.py`, `retractordb/torch.py`, `src/python/module.cpp` | `test_window.py`, `test_device_loader.py` |
 | Isolation and logical equivalence | `src/embed/engine.cc`, `src/retractor/lib/dataModel.cpp` | `test_isolation.py`, `test_reference.py` |
 
 `retractordb/*.py` paths are relative to `api/python/`. Test names identify coverage, not execution on every platform. `test_reference.py` compares the common scope with `xretractor -u`, including schema, NULL, metadata and logical scheduling; it does not measure real time. Missing-source refusal is checked separately by `test_engine.py`, `ut_embedEngine` and `it_untileof_stop-missing-sources` (#488). Service-only features remain outside this comparison. Record the conditions and results of each acceptance run separately.
