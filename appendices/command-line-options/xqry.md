@@ -270,6 +270,20 @@ The file check is preliminary: a path may change between the `OK` response to `-
 
 If the target is a service instance, the server also attempts to write the accepted text to its startup file. A failed write is logged and does not stop the new plan, but a restart may restore the previous contents. The `OK` response does not guarantee plan durability; see the [service and plan replacement contract](xretractor.md#service-and-plan-replacement).
 
+### Plan acceptance not confirmed
+
+The server responds to `--reset` only after checking the whole plan. The client waits for that response for at most `ipc.client_response_max_fails` times 10 ms, 3 s by default. If none arrives, it exits with code `71` and this message:
+
+```
+xqry: plan reload not confirmed at reset-commit: server not found; the server may still have accepted the plan, check it with 'xqry -d'
+```
+
+This is not a refusal: the server may have accepted the plan after that time ran out. Before repeating the command, use `xqry -d` to see whether the streams of the old or the new plan are running. If checking a plan takes longer, for example on a slow machine, increase `ipc.client_response_max_fails` in the client configuration.
+
+A `plan reload not confirmed` message with the `reset-begin` or `reset-chunk` stage means that the plan did not reach the server in full. Such a command does not change the running plan.
+
+Releases up to and including 0.1.17 report a missing response as a refusal with an empty reason: `plan reload refused at reset-commit:`.
+
 ### The `DO SYSTEM` rule does not pass through this channel
 
 A plan carrying a `DO SYSTEM` rule is refused as a **whole**, naming the rule and the reason:
@@ -333,7 +347,7 @@ A script should distinguish causes by exit code and read the details from `stder
 | `EINVAL` | `22` | Argument refusal, ambiguous instance selection, or an invalid `RDB_NAMESPACE`. |
 | `ENOMSG` | `42` | `no data in stream`: the subscription ended without a single record. |
 | `ENOSR` | `63` | `server did not create the client response queue`: the server refused the subscription or did not create the queue. |
-| `EPROTO` | `71` | A `--reset` refusal (`plan reload refused at ...`) or no valid response to `--hello`. |
+| `EPROTO` | `71` | A `--reset` refusal (`plan reload refused at ...`), plan acceptance [not confirmed](#plan-acceptance-not-confirmed) (`plan reload not confirmed at ...`), or no valid response to `--hello`. |
 | `ECONNABORTED` | `103` | `server dropped this client: it did not keep up with the stream`: the server is running but dropped a receiver that was too slow. |
 | `ETIMEDOUT` | `110` | The server did not respond in time, also to `--kill`, or it is running but the stream went silent. The message gives the cause. |
 | `ECANCELED` | `125` | `server is shutting down`: the command coincided with instance shutdown. |
