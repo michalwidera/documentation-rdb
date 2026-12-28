@@ -174,7 +174,7 @@ warning: 'measurement' holds 40 record(s), but its index 'measurement.meta' desc
 
 Reading still works and the exit code stays `0`. A record that the index does not describe is shown without `NULL` markers, so a zero may then be a `NULL` field. `write` and `append` refuse, because an appended record would receive another record's markers. Writing becomes possible again after `purge`, which deletes all records, or after restoring the correct `.meta` from a copy.
 
-There is no warning for a `VOLATILE` stream: its data never reaches the disk, and the `.meta` file it leaves can be viewed with `meta`. Appending to it also requires `purge`.
+There is no warning for an in-memory stream (`VOLATILE`, `STORAGE MEMORY`), because it leaves only `.desc` on disk. `size` then reports zero records, and `meta` prints `meta file not found`. Releases up to and including 0.1.17 also leave `.meta`, which can be viewed with `meta`; in 0.1.17, appending to such a store requires `purge`.
 
 Releases up to and including 0.1.16 do not compare these numbers: they show `NULL` as zero without a warning and accept writes.
 
@@ -287,7 +287,7 @@ Once the session has started, a command error neither ends the program nor chang
 | `append: storage: '...' is a rotation archive, which is read-only`, `rox: a rotation archive is read-only` | An attempt to change an `.old<N>` archive. The same applies to `write: ...`, `purge: ...`, and `quitdrop`. | To change the data, copy the archive files to names without `.old<N>`. |
 | `open: cannot open output file '....old<N>': No such file or directory`, `open: groupFile: no retention segments of archive '...'` | There is no archive with this number. | `xtrdb -s name` lists the archives. |
 | `open: storage: '...' cannot be opened - a ... stream has no rotation archives` | `VOLATILE` streams and declared sources are not rotated. | Open the stream under its own name, without `.old<N>`. |
-| `meta file not found: ...` | The store has no `.meta` file. For a declared source this is the correct state. | For a result store, check the `storage` directory and whether all files were copied. |
+| `meta file not found: ...` | The store has no `.meta` file. For a declared source and an in-memory stream this is the correct state. | For a result store, check the `storage` directory and whether all files were copied. |
 | `warning: unexpected meta payload alignment`, `truncated entry at index: ...` | `metaraw` found an incomplete entry at the end of the `.meta` file, usually after an interrupted write. | Earlier entries are valid and still used. Compare the record counts shown by `meta` and `size`. |
 | `record out of range - read command`, `record out of range - list command`, `record out of range - Check append command.` | The index is negative or exceeds the number of records. | Check `size`. A new record is added by `append`, not `write`. |
 | `read: storage::read: cannot read directly from a declared (DEVICE/TEXTSOURCE) storage` | A declared source cannot be read at a given position. | Repeat `rread 0`. |

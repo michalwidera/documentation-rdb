@@ -1,6 +1,6 @@
 # VOLATILE Clause
 
-The `VOLATILE` clause in the `SELECT` command creates a stream stored in memory. On disk, only the `.desc` descriptor file describing the data schema appears - the data itself is never written.
+The `VOLATILE` clause in the `SELECT` command creates a stream stored in memory. On disk, only the `.desc` descriptor file describing the data schema appears. The data and its `NULL` index (the `.meta` file) are not written. Releases up to and including 0.1.17 [also create `.meta`](../../data-processing-system-architecture/data-storage-format/files.md#the-metadata-file-meta).
 
 ## Default volatility and the PERSISTENT exception
 
@@ -51,6 +51,7 @@ The ring has capacity `max(RETENTION n, plan need, 1)` and counts against `[limi
 | Precedence over `STORAGE` | yes                                      | -                                        |
 | Descriptor on disk | yes                                             | yes                                      |
 | Data on disk       | no                                              | no                                       |
+| `.meta` index on disk | no                                           | no                                       |
 
 `VOLATILE` is useful when the query result is being pulled by `xqry` on an ongoing basis and history is not needed - e.g. the current value of a sensor exposed by the operating system.
 

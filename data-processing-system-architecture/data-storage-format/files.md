@@ -207,6 +207,10 @@ The null pattern lives in the payload and in the `.meta` index, that is, inside 
 
 The `.meta` file is an index of null values and transmission gaps. It stores information about which record fields have null values, and where gaps occurred - without duplicating the data itself.
 
+In-memory streams (`VOLATILE`, `STORAGE MEMORY`, and substrates under `SUBSTRAT 'memory'`) have no `.meta` file. Their index works the same way, but it exists only in the engine's memory and disappears with the stream. The only file they leave on disk is the `.desc` descriptor.
+
+Releases up to and including 0.1.17 also write the index of in-memory streams, on every record. A `.meta` file left by such a release is removed when the plan starts, on `xqry --reset`, and when an ad hoc query attaches a stream with that name.
+
 ### File format
 
 | Position    | Content                                    | Size     |

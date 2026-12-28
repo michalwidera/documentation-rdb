@@ -26,7 +26,7 @@ In the `STORAGE` clause a profile, like every keyword, has two spellings - upper
 **Retention** - artifacts are rotated, older files are deleted automatically (requires `RETENTION capacity segments` on `SELECT`).\
 **Shadow** - every modification is written to a separate `.shadow` file; historical data is protected from being overwritten.
 
-For `MEMORY`, retention works in memory as a circular buffer: successive appends overwrite the oldest slot (`index % capacity`). Data is not segmented into files and never reaches disk. `RETENTION n` sets the ring size (at least what the plan needs) - the same for `STORAGE MEMORY` and `VOLATILE`; the segmented form `RETENTION n s` is a compilation error here.
+For `MEMORY`, retention works in memory as a circular buffer: successive appends overwrite the oldest slot (`index % capacity`). Data is not segmented into files and never reaches disk, and neither does its `NULL` index (no `.meta` file is created). `RETENTION n` sets the ring size (at least what the plan needs) - the same for `STORAGE MEMORY` and `VOLATILE`; the segmented form `RETENTION n s` is a compilation error here.
 
 A record index remains its logical append number, rather than a ring slot number. After `C` appends with capacity `N`, available indices run from `max(0, C-N)` through `C-1`. Reading or updating an older or not-yet-written record returns `ERANGE` from the accessor; it neither reads nor modifies the newer record occupying that slot. The C++ `storage` layer propagates this refusal as a `Result` with `Errc::IO` and `errno=ERANGE`. `ut_faccmemory` contains the regressions.
 
