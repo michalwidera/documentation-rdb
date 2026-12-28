@@ -264,9 +264,7 @@ An epoch covers the records present at `iter()`, so a `refresh()` during it show
 
 Records already read stay on the device even after the stream has dropped them. `max_records` keeps only the newest ones and cuts off a multiple of `stride`, so the remaining windows do not shift. The device block may take twice the space its records need. If the stream has dropped records that the loader had not read yet, `refresh()` raises `RetentionGap` (a subclass of `IndexError`) and changes nothing. Windows never span such a gap; a new loader starts from the oldest retained record.
 
-> **⚠️ Warning**
->
-> A loader belongs to one plan: create a new one after every `compile()`. `refresh()` refuses (`IndexError`) only when the new plan has fewer records than the loader has already read. Otherwise the old records stay in the loader without any error, alone or together with the new ones ([#729](https://github.com/michalwidera/retractordb/issues/729)).
+A loader belongs to one plan: create a new one after every `compile()`, including a failed one. `refresh()` of the old loader raises `IndexError` and changes nothing in it.
 
 | Device | Behavior |
 | --- | --- |
