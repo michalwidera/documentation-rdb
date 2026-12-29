@@ -57,4 +57,4 @@ SELECT src_1 STREAM second FROM raw
 
 > **⚠️ Warning**
 >
-> After you add `SELECT * STREAM alarm FROM aux` to this plan, `second` reads the first column of `raw` instead of the second. The `alarm` stream is expanded before `raw` and takes number 0, so the name `src_1` moves to the first column. The compiler reports no error or warning: it rejects the plan only when the schema has no field with the given name. Renaming a stream can have the same effect. Refer to fields created by `*` by index: `raw[1]` always means the second column.
+> After you add `SELECT * STREAM alarm FROM aux` to this plan, `second` reads the first column of `raw` instead of the second. The `alarm` stream is expanded before `raw` and takes number 0, so the name `src_1` moves to the first column. This also affects rule conditions: a `RULE` with `ON raw WHEN raw.src_1 > 35` then checks the first column instead of the second. The compiler reports no error or warning: it rejects the plan only when the schema has no field with the given name. Renaming a stream can have the same effect. Refer to fields created by `*` by index: `raw[1]` always means the second column.
