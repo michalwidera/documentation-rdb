@@ -37,10 +37,24 @@ SELECT * STREAM raw  FROM src
 SELECT * STREAM copy FROM src
 ```
 
-The compiler goes through the output streams by name and always expands a producer before its consumer. So `copy` comes first with the fields `src_0` and `src_1`, followed by `raw` with `src_2` and `src_3`, even though `raw` appears earlier in the file. Intervals are not yet resolved at this point, so when they differ, the numbers can follow a different order than the nodes in the `-c` listing. Another query with `*` can shift these numbers: after adding `SELECT * STREAM both FROM src`, the fields of `raw` are named `src_4` and `src_5`. Values, types, and the record layout do not change.
+The compiler goes through the output streams by name and always expands a producer before its consumer. So `copy` comes first with the fields `src_0` and `src_1`, followed by `raw` with `src_2` and `src_3`, even though `raw` appears earlier in the file. Intervals are not yet resolved at this point, so when they differ, the numbers can follow a different order than the nodes in the `-c` listing. Another query with `*` can shift these numbers: after adding `SELECT * STREAM both FROM src`, the fields of `raw` are named `src_4` and `src_5`. The values, types, and record layout of `raw` do not change.
 
 If a consumer reads fields by name, list them explicitly. The query `SELECT src[0], src[1] STREAM raw FROM src` gives the fields `raw_0` and `raw_1` regardless of the rest of the plan.
 
 > **⚠️ Warning**
 >
-> In releases up to and including 0.1.17, the numbering depends on the order of queries in the file: in the example above, `raw` has the fields `src_0` and `src_1`, and `copy` has `src_2` and `src_3`. Such names can change after an engine upgrade. The new engine accepts files kept by `ROTATION`, and their `.desc` retains the old names.
+> In releases up to and including 0.1.17, the numbering depends on the order of queries in the file: in the example above, `raw` has the fields `src_0` and `src_1`, and `copy` has `src_2` and `src_3`. Such names can change after an engine upgrade, and a query that uses them in the same plan can read a different column without any error. Replace such references with indexes before upgrading. The new engine accepts files kept by `ROTATION`, and their `.desc` retains the old names.
+
+Shifted numbers also affect queries within the same plan. Below, `second` reads the second column of `raw`, because that column is named `src_1`.
+
+```rql
+DECLARE x INTEGER, y INTEGER STREAM src, 0.1 TEXTFILE 'src.txt'
+DECLARE level INTEGER STREAM aux, 0.1 TEXTFILE 'aux.txt'
+
+SELECT *     STREAM raw    FROM src
+SELECT src_1 STREAM second FROM raw
+```
+
+> **⚠️ Warning**
+>
+> After you add `SELECT * STREAM alarm FROM aux` to this plan, `second` reads the first column of `raw` instead of the second. The `alarm` stream is expanded before `raw` and takes number 0, so the name `src_1` moves to the first column. The compiler reports no error or warning: it rejects the plan only when the schema has no field with the given name. Renaming a stream can have the same effect. Refer to fields created by `*` by index: `raw[1]` always means the second column.
