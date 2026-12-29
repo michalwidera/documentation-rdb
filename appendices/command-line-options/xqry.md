@@ -123,9 +123,13 @@ str1  | 1/30     | 0    | 0     |               | 0
 
 `--detail stream` shows the original query and its fields. The `--yaml` modifier switches `--dir`, `--detail`, `--vars`, and `--bus` to an `apiVersion: xqry/v1` document; it is not a command on its own. An unknown stream exits with code `2`.
 
-Command responses are matched to the client's specific request. The `ipc.client_response_max_fails` time budget covers sending the command and receiving its response; a full command queue causes a refusal when that deadline expires. A response abandoned by a killed client can be reclaimed without blocking later clients.
+Command responses are matched to the client's specific request. The `ipc.client_response_max_fails` time budget covers sending the command and receiving its response; a command queue that is full or locked by a stopped process causes a refusal when that deadline expires. A response abandoned by a killed client can be reclaimed without blocking later clients.
 
 Waiting for command-queue space uses nonblocking send attempts and the shared deadline measured by a monotonic clock. A temporarily full queue can therefore accept the command if space becomes available before the deadline; it is not refused immediately. `ut_ipcClient` guards both outcomes.
+
+A stopped server (`Ctrl+Z`, `SIGSTOP`, a debugger) may be holding the command queue mutex. One send attempt waits for it for at most 200 ms, and the client retries until the shared deadline, 3 s by default; the last attempt can exceed the deadline by those 200 ms. The command then ends as it does when the server does not respond, for example `xqry --dir` with exit code `110`, and the client log contains `command queue '...' stayed locked by a stopped process until the deadline`. If another client holds the mutex, the server recreates the queue and the retried attempt reaches the new one.
+
+During `--select`, a locked response queue means the same to the client as an empty one, so the ordinary silence limit decides when reception ends. Releases up to and including 0.1.17 wait for both mutexes without a limit: `xqry` hangs until the server is resumed or killed. See [IPC queue mutex timeout](../production-builds-and-research-variants.md#ipc-queue-mutex-timeout) for changing the 200 ms limit.
 
 Response matching includes the client's PID, process start stamp, and request number. The client sends its stamp in `db.start`; the server reads it itself only for older clients that do not supply a nonzero value. Restricting visibility of the client's process entry, for example with `hidepid`, therefore does not change the response owner for a new client. Concurrent requests from several threads in one process retain their own responses: receiving one does not free a response for another request that is still pending. Coverage is provided by `ut_ipcResponses` and `ut_ipcServer`.
 
@@ -181,7 +185,7 @@ Use `--server` when several instances are running. The report is plain text. Com
 | `-n` / `--null` | In raw format, suppresses printing records in which all values are `NULL`; these records still consume the `--elimitqry` budget. |
 | `-c` / `--needctrlc` | Requires Ctrl+C instead of stopping on any keypress. |
 
-Each subscription receives its own response queue, either newly created or drained from the server pool. When the server stops or replaces its plan, it attempts to send an end marker, then removes the queue name even if sending fails. A full queue may reject the marker; an abandoned queue lock after a client's death also does not stop cleanup. Receiving the marker ends reception; a missing marker, including after a sudden failure, is detected by the `timing.query_no_data_timeout_ms` timeout. `ut_ipcServer` guards the final send and cleanup.
+Each subscription receives its own response queue, either newly created or drained from the server pool. When the server stops or replaces its plan, it attempts to send an end marker, then removes the queue name even if sending fails. A full queue may reject the marker; a queue lock abandoned after a client's death or held by a stopped client also does not stop cleanup. Receiving the marker ends reception; a missing marker, including after a sudden failure, is detected by the `timing.query_no_data_timeout_ms` timeout. `ut_ipcServer` guards the final send and cleanup.
 
 See [Runtime errors](../../query-execution/runtime-errors.md) for queue overflow and abandonment, memory limits, rename failures, system responses, and corrective actions.
 
@@ -197,7 +201,7 @@ Refusal at the epoch boundary and successful resubscription are covered by the `
 
 ### Reception or rendering failure
 
-An exception in the receive/render loop for presentation formats ends the subscription with a client error, even if some records have already been printed. The client stops reception, waits for the receiving thread to finish, and returns `renderFailed`. Standard error shows `select loop failed in the client; reason in the client log`, while the client log contains the stream name and the cause of the exception. The exit code corresponds to `EINTR` (`interrupted`). Records received before the failure are a partial result and do not indicate successful completion of the subscription.
+An exception in the receive/render loop for presentation formats ends the subscription with a client error, even if some records have already been printed. The client stops reception, waits for the receiving thread to finish, and returns `renderFailed`. Standard error shows `select loop failed in the client; reason in the client log`, while the client log contains the stream name and the cause of the exception. The exit code corresponds to `EINTR` (`interrupted`). Records received before the failure are a partial result and do not indicate successful completion of the subscription. In releases up to and including 0.1.17, an exception in the receiving thread after some records had arrived ended `xqry` with exit code `0`.
 
 Diagnostics and the exit code for this path are covered by the `it_select_loop_failure-run` integration test.
 
@@ -348,7 +352,7 @@ A script should distinguish causes by exit code and read the details from `stder
 | `ENOMSG` | `42` | `no data in stream`: the subscription ended without a single record. |
 | `ENOSR` | `63` | `server did not create the client response queue`: the server refused the subscription or did not create the queue. |
 | `EPROTO` | `71` | A `--reset` refusal (`plan reload refused at ...`), plan acceptance [not confirmed](#plan-acceptance-not-confirmed) (`plan reload not confirmed at ...`), or no valid response to `--hello`. |
-| `ECONNABORTED` | `103` | `server dropped this client: it did not keep up with the stream`: the server is running but dropped a receiver that was too slow. |
+| `ECONNABORTED` | `103` | `server dropped this client: it did not keep up with the stream`: the server is running but dropped a receiver that was too slow or stopped. |
 | `ETIMEDOUT` | `110` | The server did not respond in time, also to `--kill`, or it is running but the stream went silent. The message gives the cause. |
 | `ECANCELED` | `125` | `server is shutting down`: the command coincided with instance shutdown. |
 

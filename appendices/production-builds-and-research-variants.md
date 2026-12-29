@@ -212,6 +212,25 @@ The `-E` filter excludes only `it_packaging` from `nightly-sanitize`. The test e
 
 On the Apple development port, the ready-made entry point is `scripts/macos-build.sh --sanitize`. Running ordinary tests without Valgrind does not enable sanitizers automatically. `scripts/macos-build.sh release` selects the Release configuration but does not implement the production contract of `buildrdb.sh release`. See [Apple development environment](../system-installation/source-build.md#apple-development-environment) for the full workflow and limitations.
 
+## IPC queue mutex timeout
+
+A mutex protects each command and response queue and is held only while one message is copied. A process stopped at that moment would not release it until resumed, so waiting for the mutex has a limit. Pass the options below when configuring CMake. They do not appear in `retractor.toml`, in `--build-info` output, or among the `buildrdb.sh` options. Releases up to and including 0.1.17 do not have them.
+
+| CMake option | Default | Meaning |
+| --- | --- | --- |
+| `RDB_IPC_LOCK_TIMEOUT_MS` | `200` | Waiting limit in milliseconds, a positive integer; any other value fails configuration. A lower limit shortens the engine stall caused by a stopped client, but can drop a healthy client that the system preempted while copying. |
+| `RDB_IPC_GENERIC_EMULATION` | `OFF` | `ON` selects the mutexes used on platforms that cannot detect the owner's death, such as the Apple development port. It serves to check that path on Linux and is not suitable for production. `buildrdb.sh release` always sets `OFF`. |
+
+A change requires rebuilding every program. The server and its clients must use the same `RDB_IPC_GENERIC_EMULATION` value because it changes the kind of mutex kept in shared memory. To try the emulation in `build/Debug`:
+
+```bash
+cmake -DRDB_IPC_GENERIC_EMULATION=ON .
+ninja
+ctest -R '^ut_ipcServer$'
+```
+
+CMake keeps both values in `CMakeCache.txt`, so restore `OFF` afterwards and rebuild the directory. [Runtime errors](../query-execution/runtime-errors.md#full-abandoned-and-reused-client-queues) describes how the limit affects the server and its clients.
+
 ## Optional client API
 
 The `api/` directory is developed and tested with the engine, but it is not part of the default product. Plain `ninja`, `ninja install`, `ninja test`, and `ninja package` leave the API libraries and tests out of their results.
