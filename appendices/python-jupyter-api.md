@@ -1,6 +1,6 @@
 # Python and Jupyter API
 
-This chapter describes the API of the engine embedded in the `retractordb` 0.1.17 package, including the storage-directory contract. Separate pages cover [wheel and Jupyter installation](../system-installation/python-jupyter.md), [building the library](../system-installation/python-build.md), and [notebook acceptance](notebook-acceptance.md). [C2/C3 history](embedded-integration-history.md) does not replace this contract.
+This chapter describes the API of the engine embedded in the `retractordb` 0.1.18 package, including the storage-directory contract. Separate pages cover [wheel and Jupyter installation](../system-installation/python-jupyter.md), [building the library](../system-installation/python-build.md), and [notebook acceptance](notebook-acceptance.md). [C2/C3 history](embedded-integration-history.md) does not replace this contract.
 
 ## Roles and scope
 
@@ -70,7 +70,7 @@ Eight records produce eight slots and logical time 4 at interval 1/2. Records, a
 | `record(stream, index)` | One copied record; negative indices count from the end |
 | `rows(stream, first=None, count=None)` | Iterator of copied records, starting at the oldest retained record by default |
 | `close()`, `with Engine() as engine` | Closes the plan and releases resources; ordinary close is idempotent |
-| `compile(inputs=)`, `push()`, `close_input()`, `run(feed=)`, `pending_inputs`, `input_dtype()` | In releases after 0.1.17: [records from Python](#records-from-python) |
+| `compile(inputs=)`, `push()`, `close_input()`, `run(feed=)`, `pending_inputs`, `input_dtype()` | Since release 0.1.18: [records from Python](#records-from-python) |
 
 The default `until_eof=True` forces `ONESHOT` on declared sources without `LOOP`. After the slot in which the first such source runs dry, `end_of_input` becomes `True` and the next `step()` returns `None`. A source with [`LOOP`](../query-language-construction/declare-command-read-options.md#loop) keeps wrapping even with `until_eof=True`. If all sources loop, use a budget such as `run(slots=8)`, interrupt execution, or let the plan reach its time horizon.
 
@@ -84,7 +84,7 @@ An exception from a custom `logging` handler is reported through `sys.unraisable
 
 ## Records from Python
 
-In releases after 0.1.17, a plan can take its input records from Python instead of a file or device. `compile(rql, inputs=[...])` names the declared streams that Python feeds. The plan text stays as the service runs it. The engine neither opens nor checks the source that the plan gives for such a stream, so a notebook can also run a plan with a `DEVICE` source.
+Since release 0.1.18, a plan can take its input records from Python instead of a file or device. `compile(rql, inputs=[...])` names the declared streams that Python feeds. The plan text stays as the service runs it. The engine neither opens nor checks the source that the plan gives for such a stream, so a notebook can also run a plan with a `DEVICE` source.
 
 ```python
 import numpy as np
@@ -124,7 +124,7 @@ Use `run(feed=...)` for large arrays and generators. A block larger than the que
 
 A block is a 1-D array for a stream with one scalar field, a `(records, values)` array for numeric fields, or a structured array or a mapping of columns with exactly the fields of the stream. An integer field takes only integers within its range, and `STRING[N]` takes text of up to N bytes. A block that does not match raises `ConfigError` and leaves the queue unchanged. NULL is explicit: a `numpy.ma` mask or, in `push()`, the `nulls` argument. A masked array element makes the whole field NULL. NaN stays NaN unless `push()` gets `nan_as_null=True`.
 
-Wheels from releases after 0.1.17 always have this feature; a local module has it only when built with `-DRDB_HOST_INPUT=ON` ([building the library](../system-installation/python-build.md#module-from-a-build-tree)). `retractordb._core.HOST_INPUT` reports the variant; without the option, `compile(inputs=...)` raises `ConfigError` naming it. The [`j6_push.ipynb`](https://github.com/michalwidera/retractordb/blob/master/api/python/notebooks/j6_push.ipynb) notebook shows the individual steps.
+Wheels from release 0.1.18 onwards always have this feature; a local module has it only when built with `-DRDB_HOST_INPUT=ON` ([building the library](../system-installation/python-build.md#module-from-a-build-tree)). `retractordb._core.HOST_INPUT` reports the variant; without the option, `compile(inputs=...)` raises `ConfigError` naming it. The [`j6_push.ipynb`](https://github.com/michalwidera/retractordb/blob/v0.1.18/api/python/notebooks/j6_push.ipynb) notebook shows the individual steps.
 
 ## Storage directory and offline access
 
@@ -187,7 +187,7 @@ RetractorDBError
 
 `IOError.errno` preserves a system code or uses EIO when no code is available; `filename` is set when the call accepts a path argument. Otherwise the path can be in the message. Field/stream names, indices, array conversion and signatures can raise standard `KeyError`, `IndexError`, `ValueError` or `TypeError`; not every exception derives from `RetractorDBError`.
 
-`InputPending` and `InputFull` (in releases after 0.1.17) do not report a failure. The first says that the slot waits for a [record from Python](#records-from-python), the second that a block does not fit in the queue. The plan, the queue and `failed` stay unchanged.
+`InputPending` and `InputFull` (since release 0.1.18) do not report a failure. The first says that the slot waits for a [record from Python](#records-from-python), the second that a block does not fit in the queue. The plan, the queue and `failed` stay unchanged.
 
 The core returns recoverable errors as `rdb::Result<T>`; the binding translates the Error category into the Python exception classes above. Descriptor-read I/O failures give `IOError` with the original `errno`, rather than `CorruptDescriptor`, which describes invalid contents. An unexpected C++ exception escaping a core call, such as `bad_alloc` or `length_error`, gives `InternalError` and taints the module. Running out of memory in `push()` is the exception: it raises `MemoryError`, and the module stays usable. Do not catch `InternalError` intending to continue computation in the same kernel.
 
@@ -218,7 +218,7 @@ CPU/DLPack does not pin engine buffers or provide pinned host memory for CUDA. C
 
 ### Windows assembled on the device
 
-In releases after 0.1.17, `retractordb.torch.DeviceWindowLoader` moves the stream's records to the device once and assembles batches of windows there. `StreamDataset` builds every window in host memory in each epoch, so its transfer and memory grow with the number and length of the windows. Here they grow only with the number of records. The windows equal those of `Engine.window()` for the same records, and with `shuffle=False` they also come in the same order.
+Since release 0.1.18, `retractordb.torch.DeviceWindowLoader` moves the stream's records to the device once and assembles batches of windows there. `StreamDataset` builds every window in host memory in each epoch, so its transfer and memory grow with the number and length of the windows. Here they grow only with the number of records. The windows equal those of `Engine.window()` for the same records, and with `shuffle=False` they also come in the same order.
 
 ```python
 import numpy as np

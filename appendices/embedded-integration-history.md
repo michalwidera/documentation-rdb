@@ -58,6 +58,6 @@ Stage 1a covered storage only, because parser, execution and process state requi
 | J3 | KeyboardInterrupt in `run` and the `logging` bridge |
 | J4 | scikit-build-core/cibuildwheel packaging and Linux manylinux; PyPI publication remains separate |
 | J5 | Colab notebook and installed-wheel smoke; runtime acceptance is recorded separately |
-| J6 | Python push ingest: [`push()` and `run(feed=)`](python-jupyter-api.md#records-from-python) in releases after 0.1.17 ([#718](https://github.com/michalwidera/retractordb/issues/718)) |
+| J6 | Python push ingest: [`push()` and `run(feed=)`](python-jupyter-api.md#records-from-python) since release 0.1.18 ([#718](https://github.com/michalwidera/retractordb/issues/718)) |
 
 Decisions: avoid a hard torch dependency that could replace an existing CUDA installation; install wheels rather than compile an sdist in Colab; export copied results rather than pin engine memory. The approximately 20 s installation reference was a roadmap goal, not an issue closure criterion. Mobile XCFramework/AAR, real-time embedding, DeviceWindowLoader and MPS hardware acceptance remain separate tasks.
